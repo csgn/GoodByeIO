@@ -14,7 +14,8 @@ namespace GoodByeIO.Ipc
         {
             try
             {
-                using (var c = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut))
+                using (var c = new NamedPipeClientStream(".", PipeName, PipeAccessRights.ReadWrite, PipeOptions.None,
+                    System.Security.Principal.TokenImpersonationLevel.Identification, System.IO.HandleInheritability.None))
                 {
                     c.Connect(connectTimeoutMs);
                     var enc = new UTF8Encoding(false);

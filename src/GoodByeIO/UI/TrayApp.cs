@@ -1,0 +1,115 @@
+using System;
+using System.Diagnostics;
+using System.Threading;
+using System.Windows.Forms;
+using GoodByeIO.Ipc;
+using GoodByeIO.Service;
+
+namespace GoodByeIO.UI
+{
+    /// <summary>Tepsi uygulamasi: ikon (aktif/pasif), menu, acilir pencere ve giris kilidi.</summary>
+    public class TrayApp : ApplicationContext
+    {
+        readonly NotifyIcon _icon = new NotifyIcon();
+        readonly FlyoutForm _flyout;
+        readonly LockScreen _lock = new LockScreen();
+        readonly System.Windows.Forms.Timer _poll = new System.Windows.Forms.Timer { Interval = 3000 };
+        readonly SynchronizationContext _ui;
+        bool _active, _serviceUp, _polling;
+
+        public TrayApp(EventWaitHandle showSignal, bool openNow)
+        {
+            _flyout = new FlyoutForm(this);
+            _flyout.CreateControl(); var _h = _flyout.Handle; // UI baglamini olustur
+            _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+            _icon.Icon = Theme.TrayIcon(false);
+            _icon.Visible = true;
+            BuildMenu();
+            _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
+            new Thread(() => { while (showSignal.WaitOne()) _ui.Post(_ => Open(), null); }) { IsBackground = true }.Start();
+            _poll.Tick += (s, e) => Poll();
+            _poll.Start();
+            Poll();
+            if (openNow) Open();
+        }
+
+        void BuildMenu()
+        {
+            var m = new ContextMenuStrip { Font = Theme.Ui(9.5f), ShowImageMargin = false };
+            m.Items.Add(Strings.T("app.open"), null, (s, e) => Open());
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(Strings.T("app.exit"), null, (s, e) => Exit());
+            var old = _icon.ContextMenuStrip; _icon.ContextMenuStrip = m; if (old != null) old.Dispose();
+            UpdateTooltip();
+        }
+
+        void UpdateTooltip() { _icon.Text = Strings.T(_active ? "tray.on" : "tray.off"); }
+
+        public void LanguageChanged() { BuildMenu(); }
+
+        public void SetActive(bool active)
+        {
+            _active = active;
+            _icon.Icon = Theme.TrayIcon(active);
+            UpdateTooltip();
+        }
+
+        async void Poll()
+        {
+            if (_polling) return;
+            _polling = true;
+            try
+            {
+                var r = await Svc.CallAsync(new Request { Cmd = Cmd.Status });
+                _serviceUp = r.Ok;
+                if (!r.Ok) { SetActive(false); return; }
+                SetActive(r.Status.Active);
+                if (r.Status.SessionLocked && !_lock.IsOpen) { _flyout.HideFlyout(); _lock.Open(); }
+            }
+            finally { _polling = false; }
+        }
+
+        void Toggle()
+        {
+            if (_flyout.Visible) _flyout.HideFlyout(); else Open();
+        }
+
+        public void Open()
+        {
+            if (_lock.IsOpen) { _lock.Focus(); return; }
+            if (_flyout.Visible) { _flyout.ShowAtTaskbar(); return; }
+            _flyout.Reset(new LoadingPage());
+            _flyout.ShowAtTaskbar();
+        }
+
+        void Exit()
+        {
+            if (_lock.IsOpen) return;
+            if (_serviceUp)
+            {
+                var r = PasswordPrompt.Ask(_flyout, "pw.exit", p => Svc.Call(new Request { Cmd = Cmd.Verify, Password = p }));
+                if (r == null) return;
+            }
+            ExitNow();
+        }
+
+        public void ExitNow()
+        {
+            _poll.Stop();
+            _icon.Visible = false; _icon.Dispose();
+            Program.ReleaseInstance();
+            ExitThread();
+            Environment.Exit(0);
+        }
+
+        /// <summary>Kurulumdan sonra kurulu kopyayi baslatir ve bu kopyayi kapatir.</summary>
+        public void RestartFrom(string exe)
+        {
+            _icon.Visible = false;
+            Program.ReleaseInstance();
+            try { Process.Start(exe); } catch { }
+            ExitThread();
+            Environment.Exit(0);
+        }
+    }
+}
