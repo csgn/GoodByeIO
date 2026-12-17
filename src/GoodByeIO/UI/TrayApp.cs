@@ -85,7 +85,8 @@ namespace GoodByeIO.UI
         void Exit()
         {
             if (_lock.IsOpen) return;
-            if (_serviceUp)
+            var st = _serviceUp ? Svc.Status() : null;
+            if (st != null && st.PasswordSet)
             {
                 var r = PasswordPrompt.Ask(_flyout, "pw.exit", p => Svc.Call(new Request { Cmd = Cmd.Verify, Password = p }));
                 if (r == null) return;
