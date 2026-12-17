@@ -36,15 +36,15 @@ namespace GoodByeIO.Core
 
         public void Set(string password)
         {
-            if (string.IsNullOrEmpty(password)) throw new ArgumentException("Parola boş olamaz.");
-            if (password.Length > MaxLen) throw new ArgumentException("Parola çok uzun.");
+            if (string.IsNullOrEmpty(password)) throw new ArgumentException("Password cannot be empty.");
+            if (password.Length > MaxLen) throw new ArgumentException("Password too long.");
             var salt = new byte[16];
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(salt);
             _reg.SetString(AuthPath, "Salt", Convert.ToBase64String(salt));
             _reg.SetString(AuthPath, "Iter", Iterations.ToString());
             _reg.SetString(AuthPath, "Hash", Convert.ToBase64String(Hash(password, salt, Iterations)));
             _fails = 0; _lockUntil = DateTime.MinValue;
-            _log.Info("Parola belirlendi.");
+            _log.Info("Password set.");
         }
 
         public VerifyResult Verify(string password)
@@ -65,20 +65,71 @@ namespace GoodByeIO.Core
         VerifyResult Fail()
         {
             _fails++;
-            _log.Warn("Yanlış parola (" + _fails + ")");
+            _log.Warn("Wrong password (" + _fails + ")");
             if (_fails >= MaxFails)
             {
                 _lockUntil = _clock() + LockTime;
                 _fails = 0;
-                _log.Warn("Çok fazla yanlış deneme: 30 sn beklenmeli.");
+                _log.Warn("Too many wrong attempts: locked for 30 s.");
             }
             return VerifyResult.Wrong;
         }
 
         public void Reset()
         {
-            _reg.Delete(AuthPath, "Hash"); _reg.Delete(AuthPath, "Salt"); _reg.Delete(AuthPath, "Iter");
-            _log.Info("Parola sıfırlandı.");
+            foreach (var n in new[] { "Hash", "Salt", "Iter", "RecHash", "RecSalt" }) _reg.Delete(AuthPath, n);
+            _log.Info("Password and recovery key cleared.");
+        }
+
+        const string RecAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+        public bool HasRecoveryKey { get { return !string.IsNullOrEmpty(_reg.GetString(AuthPath, "RecHash")); } }
+
+        static string Normalize(string key)
+        {
+            if (key == null) return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (var ch in key.ToUpperInvariant()) if (char.IsLetterOrDigit(ch)) sb.Append(ch);
+            return sb.ToString();
+        }
+
+        /// <summary>Yeni kurtarma anahtari uretir (eskisini gecersiz kilar). Sadece hash saklanir.</summary>
+        public string CreateRecoveryKey()
+        {
+            var bytes = new byte[30];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < 30; i++)
+            {
+                if (i > 0 && i % 5 == 0) sb.Append('-');
+                sb.Append(RecAlphabet[bytes[i] % RecAlphabet.Length]);
+            }
+            var key = sb.ToString();
+            var salt = new byte[16];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(salt);
+            _reg.SetString(AuthPath, "RecSalt", Convert.ToBase64String(salt));
+            _reg.SetString(AuthPath, "RecHash", Convert.ToBase64String(Hash(Normalize(key), salt, Iterations)));
+            _log.Info("Recovery key created.");
+            return key;
+        }
+
+        public VerifyResult VerifyRecovery(string key)
+        {
+            if (LockRemaining > TimeSpan.Zero) return VerifyResult.LockedOut;
+            var n = Normalize(key);
+            if (!HasRecoveryKey || n.Length == 0 || n.Length > MaxLen) return Fail();
+            var salt = Convert.FromBase64String(_reg.GetString(AuthPath, "RecSalt"));
+            var expected = Convert.FromBase64String(_reg.GetString(AuthPath, "RecHash"));
+            if (!SlowEquals(expected, Hash(n, salt, Iterations))) return Fail();
+            _fails = 0;
+            return VerifyResult.Ok;
+        }
+
+        static bool SlowEquals(byte[] a, byte[] b)
+        {
+            int diff = a.Length ^ b.Length;
+            for (int i = 0; i < a.Length && i < b.Length; i++) diff |= a[i] ^ b[i];
+            return diff == 0;
         }
     }
 }

@@ -100,8 +100,8 @@ public class EngineTests
         Assert.All(e.Check(U), r => Assert.False(r.Ok));
         e.Apply(U);
         var rows = e.Check(U);
-        Assert.Equal(2, rows.Count);
-        Assert.All(rows, r => { Assert.True(r.Ok); Assert.Equal("4", r.Actual); Assert.Equal("4", r.Expected); });
+        Assert.Equal(4, rows.Count);
+        Assert.All(rows, r => { Assert.True(r.Ok); Assert.Equal(r.Expected, r.Actual); });
     }
 
     [Fact]

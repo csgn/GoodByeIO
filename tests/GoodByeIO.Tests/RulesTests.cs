@@ -16,6 +16,15 @@ public class RulesTests
     }
 
     [Fact]
+    public void UsbStorage_AlsoDeniesRemovableDiskClass_SoFutureDevicesAreBlocked()
+    {
+        var g = @"SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices\{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}";
+        var r = Rules.For(Category.UsbStorage).ToList();
+        Assert.Contains(r, x => x.Path == g && x.Name == "Deny_Read" && x.BlockedValue == 1 && x.DefaultValue == null);
+        Assert.Contains(r, x => x.Path == g && x.Name == "Deny_Write" && x.BlockedValue == 1 && x.DefaultValue == null);
+    }
+
+    [Fact]
     public void CdDvd_ContainsCdromStart4Default1_AndPolicyDeny()
     {
         var r = Rules.For(Category.CdDvd).ToList();

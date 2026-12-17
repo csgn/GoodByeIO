@@ -1,0 +1,120 @@
+using System.Collections.Generic;
+using System.Linq;
+using GoodByeIO.Core;
+using Xunit;
+
+public class EngineV2Tests
+{
+    const string Usb = @"SYSTEM\CurrentControlSet\Services\USBSTOR";
+    const string Cd = @"SYSTEM\CurrentControlSet\Services\cdrom";
+    FakeRegistry reg = new FakeRegistry(); FakeServices svc = new FakeServices(); FakeDevices dev = new FakeDevices();
+    Logger log = new Logger(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gbio-t", "e2.log"));
+    ShieldEngine E() { return new ShieldEngine(reg, svc, dev, log); }
+    static Profile P(params Category[] c) { return new Profile(c, new string[0]); }
+
+    [Fact]
+    public void Apply_ReportsProgressPerCategoryInOrder()
+    {
+        var steps = new List<string>();
+        E().Apply(new[] { Category.Printers, Category.UsbStorage }, steps.Add);
+        Assert.Equal(new[] { "apply.UsbStorage", "apply.Printers" }, steps);
+    }
+
+    [Fact]
+    public void Restore_ReportsProgress_IncludingDevices()
+    {
+        var steps = new List<string>();
+        E().Restore(steps.Add);
+        Assert.Contains("restore.UsbStorage", steps);
+        Assert.Equal("restore.devices", steps.Last());
+    }
+
+    [Fact]
+    public void IsCategoryApplied_TracksBackup()
+    {
+        var e = E();
+        Assert.False(e.IsCategoryApplied(Category.CdDvd));
+        e.Apply(new[] { Category.CdDvd });
+        Assert.True(e.IsCategoryApplied(Category.CdDvd));
+        e.Restore(new[] { Category.CdDvd });
+        Assert.False(e.IsCategoryApplied(Category.CdDvd));
+    }
+
+    [Fact]
+    public void Sync_RemovesCategoriesNoLongerInProfile_AndAddsNew()
+    {
+        reg.SetDword(Usb, "Start", 3); reg.SetDword(Cd, "Start", 1);
+        var e = E();
+        e.Apply(new[] { Category.UsbStorage });
+        e.Sync(P(Category.CdDvd));
+        Assert.Equal(3, reg.GetDword(Usb, "Start"));
+        Assert.Equal(4, reg.GetDword(Cd, "Start"));
+    }
+
+    [Fact]
+    public void Sync_BlocksAndUnblocksDevicesPerProfile()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "A", Category = Category.Phones });
+        dev.Devices.Add(new DeviceInfo { InstanceId = "B", Category = Category.Phones });
+        var e = E();
+        e.Sync(new Profile(new Category[0], new[] { "A" }));
+        Assert.True(dev.Devices[0].Disabled);
+        e.Sync(new Profile(new Category[0], new[] { "B" }));
+        Assert.False(dev.Devices[0].Disabled);
+        Assert.True(dev.Devices[1].Disabled);
+    }
+
+    [Fact]
+    public void Sync_ProfileDeviceNotPresent_IsNotAFailure()
+    {
+        var r = E().Sync(new Profile(new Category[0], new[] { "GONE" }));
+        Assert.True(r.Success);
+    }
+
+    [Fact]
+    public void Enforce_RevertsExternalRegistryChange()
+    {
+        var e = E(); var p = P(Category.UsbStorage);
+        e.Sync(p);
+        reg.SetDword(Usb, "Start", 3); // regedit ile disaridan degisiklik
+        Assert.True(e.Enforce(p) > 0);
+        Assert.Equal(4, reg.GetDword(Usb, "Start"));
+    }
+
+    [Fact]
+    public void Enforce_KeepsOriginalBackup()
+    {
+        reg.SetDword(Usb, "Start", 3);
+        var e = E(); var p = P(Category.UsbStorage);
+        e.Sync(p); reg.SetDword(Usb, "Start", 3); e.Enforce(p);
+        e.Restore();
+        Assert.Equal(3, reg.GetDword(Usb, "Start"));
+    }
+
+    [Fact]
+    public void Enforce_RestopsSpooler()
+    {
+        var e = E(); var p = P(Category.Printers);
+        e.Sync(p); svc.Start("Spooler");
+        e.Enforce(p);
+        Assert.False(svc.IsRunning("Spooler"));
+    }
+
+    [Fact]
+    public void Enforce_NothingChanged_ReturnsZero()
+    {
+        var e = E(); var p = P(Category.UsbStorage, Category.CdDvd);
+        e.Sync(p);
+        Assert.Equal(0, e.Enforce(p));
+    }
+
+    [Fact]
+    public void Enforce_ReDisablesProfileDeviceThatWasReEnabled()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "A", Category = Category.Phones });
+        var e = E(); var p = new Profile(new Category[0], new[] { "A" });
+        e.Sync(p); dev.Devices[0].Disabled = false;
+        Assert.True(e.Enforce(p) > 0);
+        Assert.True(dev.Devices[0].Disabled);
+    }
+}
