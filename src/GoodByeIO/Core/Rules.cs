@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Shield.Core
+namespace GoodByeIO.Core
 {
     public enum Category { UsbStorage, CdDvd, Phones, Printers }
 

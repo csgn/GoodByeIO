@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Shield.Core
+namespace GoodByeIO.Core
 {
     public interface IRegistry
     {

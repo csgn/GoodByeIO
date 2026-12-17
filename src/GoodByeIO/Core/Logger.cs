@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace Shield.Core
+namespace GoodByeIO.Core
 {
     public class LogEntry
     {

@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using Shield.Core;
+using GoodByeIO.Core;
 using Xunit;
 
 public class LoggerTests

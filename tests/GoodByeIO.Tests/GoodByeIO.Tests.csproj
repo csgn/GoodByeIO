@@ -10,6 +10,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.*" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Shield\Shield.csproj" />
+    <ProjectReference Include="..\..\src\GoodByeIO\GoodByeIO.csproj" />
   </ItemGroup>
 </Project>

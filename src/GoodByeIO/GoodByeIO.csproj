@@ -5,8 +5,8 @@
     <LangVersion>latest</LangVersion>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>Shield</AssemblyName>
-    <RootNamespace>Shield</RootNamespace>
+    <AssemblyName>GoodByeIO</AssemblyName>
+    <RootNamespace>GoodByeIO</RootNamespace>
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
   </PropertyGroup>

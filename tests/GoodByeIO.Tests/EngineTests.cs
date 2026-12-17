@@ -1,5 +1,5 @@
 using System.Linq;
-using Shield.Core;
+using GoodByeIO.Core;
 using Xunit;
 
 public class EngineTests

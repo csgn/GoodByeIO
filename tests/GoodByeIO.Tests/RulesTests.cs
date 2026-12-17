@@ -1,6 +1,6 @@
 using System.Linq;
 using System.Text.RegularExpressions;
-using Shield.Core;
+using GoodByeIO.Core;
 using Xunit;
 
 public class RulesTests

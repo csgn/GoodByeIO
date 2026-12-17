@@ -4,10 +4,10 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Threading;
 using System.Windows.Forms;
-using Shield.Core;
-using Shield.UI;
+using GoodByeIO.Core;
+using GoodByeIO.UI;
 
-namespace Shield
+namespace GoodByeIO
 {
     static class Program
     {

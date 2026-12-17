@@ -1,6 +1,6 @@
 using System;
 
-namespace Shield.Core
+namespace GoodByeIO.Core
 {
     public static class DeviceClassifier
     {

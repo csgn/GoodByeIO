@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Shield.Core
+namespace GoodByeIO.Core
 {
     public class ShieldEngine
     {
-        public const string BackupPath = @"SOFTWARE\ShieldApp\Backup";
-        public const string DevicesPath = @"SOFTWARE\ShieldApp\Devices";
+        public const string BackupPath = @"SOFTWARE\GoodByeIO\Backup";
+        public const string DevicesPath = @"SOFTWARE\GoodByeIO\Devices";
 
         readonly IRegistry _reg;
         readonly IServices _svc;

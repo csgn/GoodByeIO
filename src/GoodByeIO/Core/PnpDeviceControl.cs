@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Management;
 
-namespace Shield.Core
+namespace GoodByeIO.Core
 {
     public class PnpDeviceControl : IDeviceControl
     {

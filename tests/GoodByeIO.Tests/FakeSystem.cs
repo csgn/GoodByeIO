@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Shield.Core;
+using GoodByeIO.Core;
 
 public class FakeRegistry : IRegistry
 {

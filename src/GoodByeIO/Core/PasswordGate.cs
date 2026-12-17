@@ -1,13 +1,13 @@
 using System;
 using System.Security.Cryptography;
 
-namespace Shield.Core
+namespace GoodByeIO.Core
 {
     public enum VerifyResult { Ok, Wrong, LockedOut }
 
     public class PasswordGate
     {
-        public const string AuthPath = @"SOFTWARE\ShieldApp\Auth";
+        public const string AuthPath = @"SOFTWARE\GoodByeIO\Auth";
         const int Iterations = 100000;
         const int MaxLen = 256;
         const int MaxFails = 3;

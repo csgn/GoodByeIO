@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.ServiceProcess;
 
-namespace Shield.Core
+namespace GoodByeIO.Core
 {
     public class WindowsServices : IServices
     {
