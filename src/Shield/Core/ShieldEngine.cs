@@ -71,8 +71,16 @@ namespace Shield.Core
 
         public ApplyResult Restore()
         {
+            var res = Restore(Enum.GetValues(typeof(Category)).Cast<Category>());
+            RestoreDevices(res);
+            return res;
+        }
+
+        public ApplyResult Restore(IEnumerable<Category> cats)
+        {
+            var set = new HashSet<Category>(cats);
             var res = new ApplyResult();
-            foreach (var rule in Rules.Registry)
+            foreach (var rule in Rules.Registry.Where(r => set.Contains(r.Category)))
             {
                 try
                 {
@@ -104,7 +112,7 @@ namespace Shield.Core
                     _log.Error(rule.Path + "\\" + rule.Name + " geri yüklenemedi: " + ex.Message);
                 }
             }
-            foreach (var s in Rules.Services)
+            foreach (var s in Rules.Services.Where(x => set.Contains(x.Category)))
             {
                 try
                 {
@@ -120,6 +128,11 @@ namespace Shield.Core
                     _log.Error("Servis başlatılamadı (" + s.ServiceName + "): " + ex.Message);
                 }
             }
+            return res;
+        }
+
+        void RestoreDevices(ApplyResult res)
+        {
             foreach (var id in BlockedDevices.ToList())
             {
                 try
@@ -134,7 +147,6 @@ namespace Shield.Core
                     _log.Error("Cihaz geri açılamadı (" + id + "): " + ex.Message);
                 }
             }
-            return res;
         }
 
         public IReadOnlyList<CheckRow> Check(IEnumerable<Category> cats)

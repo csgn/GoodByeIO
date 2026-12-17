@@ -173,4 +173,15 @@ public class EngineTests
         Assert.False(E().BlockDevice("U1"));
         Assert.Contains(log.Entries, x => x.Level == "WARN");
     }
+
+    [Fact]
+    public void RestoreCategory_OnlyRestoresThatCategory()
+    {
+        reg.SetDword(Usb, "Start", 3);
+        var e = E(); e.Apply(new[] { Category.UsbStorage, Category.CdDvd });
+        e.Restore(new[] { Category.UsbStorage });
+        Assert.Equal(3, reg.GetDword(Usb, "Start"));
+        Assert.Equal(4, reg.GetDword(Cd, "Start"));
+        Assert.True(e.IsActive);
+    }
 }
