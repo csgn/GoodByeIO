@@ -117,4 +117,15 @@ public class EngineV2Tests
         Assert.True(e.Enforce(p) > 0);
         Assert.True(dev.Devices[0].Disabled);
     }
+
+    [Fact]
+    public void Enforce_RulesFalse_OnlyFixesDevices()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "A", Category = Category.Phones });
+        var e = E(); var p = new Profile(new[] { Category.UsbStorage }, new[] { "A" });
+        e.Sync(p); reg.SetDword(Usb, "Start", 3); dev.Devices[0].Disabled = false;
+        e.Enforce(p, false);
+        Assert.Equal(3, reg.GetDword(Usb, "Start"));
+        Assert.True(dev.Devices[0].Disabled);
+    }
 }

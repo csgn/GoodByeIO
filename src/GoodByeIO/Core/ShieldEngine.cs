@@ -216,12 +216,12 @@ namespace GoodByeIO.Core
         }
 
         /// <summary>Kurcalama onarimi: profile uymayan her seyi yeniden uygular. Duzeltilen oge sayisini dondurur.</summary>
-        public int Enforce(Profile p)
+        public int Enforce(Profile p, bool rules = true)
         {
             lock (_lock)
             {
                 int fixes = 0;
-                var bad = Check(p.Categories).Where(r => !r.Ok).ToList();
+                var bad = rules ? Check(p.Categories).Where(r => !r.Ok).ToList() : new List<CheckRow>();
                 if (bad.Count > 0)
                 {
                     foreach (var r in bad) _log.Warn("Tamper detected: " + r.Item + " = " + r.Actual + " (expected " + r.Expected + ")");

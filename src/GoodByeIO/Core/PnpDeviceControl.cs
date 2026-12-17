@@ -19,7 +19,7 @@ namespace GoodByeIO.Core
                 if (_supported == null)
                 {
                     try { string o; Run("/?", out o); _supported = o.IndexOf("disable-device", StringComparison.OrdinalIgnoreCase) >= 0; }
-                    catch (Exception ex) { _log.Warn("pnputil kontrolü başarısız: " + ex.Message); _supported = false; }
+                    catch (Exception ex) { _log.Warn("pnputil check failed: " + ex.Message); _supported = false; }
                 }
                 return _supported.Value;
             }
@@ -42,8 +42,21 @@ namespace GoodByeIO.Core
                         res.Add(new DeviceInfo { InstanceId = id, Name = (o["Name"] as string) ?? id, Category = cat, IsHid = hid, Disabled = code != null && Convert.ToInt32(code) == 22 });
                     }
             }
-            catch (Exception ex) { _log.Error("Cihaz listesi alınamadı (WMI): " + ex.Message); }
+            catch (Exception ex) { _log.Error("Device list failed (WMI): " + ex.Message); }
             return res;
+        }
+
+        public bool Restart(string id) { return Pnp("/restart-device", id); }
+
+        public bool IsPresent(string id)
+        {
+            try
+            {
+                var q = "SELECT DeviceID FROM Win32_PnPEntity WHERE DeviceID='" + id.Replace("\\", "\\\\").Replace("'", "\\'") + "'";
+                using (var s = new ManagementObjectSearcher(q))
+                using (var r = s.Get()) return r.Count > 0;
+            }
+            catch { return false; }
         }
 
         public bool Disable(string id) { return Pnp("/disable-device", id); }
@@ -57,7 +70,7 @@ namespace GoodByeIO.Core
                 _log.Info("pnputil " + verb + " " + id + " -> " + code + " " + o.Trim().Replace("\r\n", " "));
                 return code == 0 || code == 3010;
             }
-            catch (Exception ex) { _log.Error("pnputil çalıştırılamadı: " + ex.Message); return false; }
+            catch (Exception ex) { _log.Error("pnputil failed: " + ex.Message); return false; }
         }
 
         static int Run(string args, out string output)
