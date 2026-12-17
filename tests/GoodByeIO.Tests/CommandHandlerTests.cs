@@ -255,3 +255,47 @@ public class CommandHandlerTests
         Assert.True(raised);
     }
 }
+
+// Pasife gecerken izleyici (TamperWatcher) ile cakismayi onleyen sira: once Active=false, sonra Restore.
+public class DeactivateOrderingTests
+{
+    // Backup anahtari ilk silindiginde Active dword'unun degerini yakalayan sarmalayici.
+    class ProbeRegistry : GoodByeIO.Core.IRegistry
+    {
+        readonly FakeRegistry _inner;
+        public int? ActiveWhenFirstBackupDeleted;
+        public ProbeRegistry(FakeRegistry inner) { _inner = inner; }
+        public int? GetDword(string p, string n) { return _inner.GetDword(p, n); }
+        public void SetDword(string p, string n, int v) { _inner.SetDword(p, n, v); }
+        public string GetString(string p, string n) { return _inner.GetString(p, n); }
+        public void SetString(string p, string n, string v) { _inner.SetString(p, n, v); }
+        public System.Collections.Generic.IReadOnlyList<string> ValueNames(string p) { return _inner.ValueNames(p); }
+        public void Delete(string p, string n)
+        {
+            if (p == GoodByeIO.Core.ShieldEngine.BackupPath && ActiveWhenFirstBackupDeleted == null)
+                ActiveWhenFirstBackupDeleted = _inner.GetDword(GoodByeIO.Core.Config.KeyPath, "Active");
+            _inner.Delete(p, n);
+        }
+    }
+
+    [Fact]
+    public void Deactivate_SetsActiveFalse_BeforeRemovingBlocks()
+    {
+        var inner = new FakeRegistry();
+        var probe = new ProbeRegistry(inner);
+        var log = new Logger(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gbio-t", "o.log"));
+        var engine = new ShieldEngine(probe, new FakeServices(), new FakeDevices(), log);
+        var gate = new PasswordGate(probe, log, () => System.DateTime.Now);
+        var store = new ConfigStore(probe);
+        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), () => System.DateTime.Now);
+        var token = h.Handle(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }, 1, null).Token;
+        h.Handle(new Request { Cmd = Cmd.Activate, Token = token }, 1, null);
+        Assert.True(engine.IsActive);
+
+        var r = h.Handle(new Request { Cmd = Cmd.Deactivate, Password = "pw" }, 1, null);
+
+        Assert.True(r.Ok);
+        Assert.False(engine.IsActive);
+        Assert.Equal(0, probe.ActiveWhenFirstBackupDeleted); // Active, bloklar kaldirilmadan once 0 olmali
+    }
+}

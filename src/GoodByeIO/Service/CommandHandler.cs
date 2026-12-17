@@ -90,8 +90,8 @@ namespace GoodByeIO.Service
                 {
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     step("step.prepare");
+                    _store.Mutate(c => c.Active = false); // once pasif isaretle, sonra bloklari kaldir (izleyici yeniden uygulamasin)
                     var res = _e.Restore(step);
-                    _store.Mutate(c => c.Active = false);
                     step("step.done");
                     _log.Info("Protection deactivated.");
                     return Result(res);
@@ -99,8 +99,8 @@ namespace GoodByeIO.Service
                 case Cmd.Uninstall:
                 {
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
-                    _e.Restore();
                     _store.Mutate(c => c.Active = false);
+                    _e.Restore();
                     _locks.UnlockAll();
                     _log.Warn("Uninstall approved.");
                     var h = UninstallApproved; if (h != null) h();
@@ -177,8 +177,8 @@ namespace GoodByeIO.Service
             lock (_lock)
             {
                 _log.Warn("Valid USB unlock key detected: deactivating protection and clearing password.");
-                _e.Restore();
                 _store.Mutate(c => c.Active = false);
+                _e.Restore();
                 _g.Reset();
                 _tokens.Clear();
                 _locks.UnlockAll();
