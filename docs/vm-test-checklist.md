@@ -1,12 +1,45 @@
-# VM test listesi (dist\Shield.exe)
+# GoodByeIO v2 — VM test listesi
 
-0. VM anlık görüntüsü al. Yönetici hesapla çalıştır.
-1. İlk açılış: parola belirletir, tepsi simgesi çıkar. Simgeye çift tık: her seferinde parola sorar. Pencere X'i: tepside kalır.
-2. `Shield.exe /status` (yönetici konsol): hepsi `--` (engel yok).
-3. "Teslim Modunu AÇ": Debug sekmesinde tüm satırlar ✔. Log sekmesinde registry işlemleri görünür.
-4. USB bellek tak (AÇ'tan sonra): açılmamalı. ISO bağla: okunmamalı. Yazıcı: Spooler durmuş. Mouse/klavye çalışmalı; Debug'da "HID: etkin ✔".
-5. Windows 11 Home'da telefon (MTP) engeli gerçekten çalışıyor mu? Çalışmıyorsa Log'u ve sonucu not et (bilinen risk).
-6. Grup onay kutusunu kaldır: parola ister, sadece o grup açılır. Tek cihaz kutusu: o cihaz devre dışı kalır, geri açmak parola ister. HID düğümünde onay kutusu yok.
-7. AÇ'a iki kez bas, sonra KAPAT (parola): değerler orijinale döner, Spooler tekrar çalışır.
-8. Yanlış parola ×3: 30 sn bekleme. İkinci exe açılışı yeni simge yaratmaz. Çıkış parola ister.
-9. Yönetici olmadan çalıştır: hata mesajı. `/off` parola ister.
+> Sadece VM'de, anlık görüntü (snapshot) alarak test edin. Giriş kilidi ve kurcalama koruması kendinizi dışarıda bırakabilir; kurtarma anahtarını not edin.
+
+## Kurulum
+1. Snapshot al. `GoodByeIO.exe`'yi çalıştır → tepside kalkan çıkar, pencere görev çubuğunun yanında açılır, "Kur" → UAC onayı.
+2. Kurulum sonrası pencere yeniden açılır → parola oluştur → **kurtarma anahtarını kaydet** (Kopyala / Dosyaya kaydet) → "Sakladım" → Devam.
+3. `services.msc`: "GoodByeIO Protection Service" çalışıyor, başlangıç Otomatik.
+
+## Arayüz
+4. Pencere taşınamıyor (sürükleme yok, Alt+Space → Taşı çalışmıyor). Görev çubuğunu sola/sağa/üste al → pencere ona göre hizalanır.
+5. Sağ üstte Ayarlar ve Kapat. Kapat/Esc → tepside kalır; tekrar açınca **parola sorar**.
+6. Dil: Windows dili Türkçe ise Türkçe, değilse İngilizce. Ayarlar → Dil değişince arayüz ve tepsi menüsü değişir.
+
+## Gruplar ve cihazlar
+7. USB bellek tak → USB depolama kartında görünür. Cihaz anahtarına basmak **hemen uygulamaz**; altta "N bekleyen değişiklik — Vazgeç / Uygula" çıkar. Vazgeç geri alır.
+8. Grup açıkken cihaz satırları "Grup ile engelli", cihaz anahtarları pasif.
+9. Klavye ve fare kartı her zaman "izinli", anahtarı yok.
+
+## Aktif / Pasif
+10. Kalkan kartına tıkla → koyu yükleme ekranı, adımlar tek tek (USB depolama engelleniyor, ... Kurcalama koruması başlatılıyor) → yeşil tik. Tepsi ikonu **yeşil**, kart yeşil.
+11. Yeni bir USB bellek tak → açılmamalı (grup engeli sonradan takılanları kapsar). CD ISO → okunmamalı. Yazıcı → Spooler durmuş. Telefon MTP → aktarım yok. **Windows 11 Home'da MTP sonucunu not et.**
+12. Kart tekrar tıkla → parola penceresi → "geri alınıyor" adımları → ikon gri, her şey eski haline.
+
+## Kurcalama koruması
+13. Aktifken regedit ile `HKLM\SYSTEM\CurrentControlSet\Services\USBSTOR\Start` = 3 yap → birkaç saniye içinde 4'e döner (Tanılama → Log: "Tamper detected").
+14. `HKLM\SOFTWARE\GoodByeIO` altını değiştirmeyi dene (yönetici) → yazma reddedilir.
+15. Yönetici cmd: `sc stop GoodByeIO` → erişim reddedilir. Görev Yöneticisi'nden servisi sonlandır → servis kendiliğinden yeniden başlar.
+
+## Giriş kilidi ve çoklu kullanıcı
+16. Aktifken yeniden başlat → oturum açınca tam ekran kilit (tüm monitörler). Win, Alt+Tab, Alt+F4, Ctrl+Esc, Ctrl+Shift+Esc çalışmaz. Ctrl+Alt+Del ekranında Görev Yöneticisi pasif.
+17. Yanlış parola ×3 → 30 sn bekleme. Doğru parola → masaüstü.
+18. Kilitte "Parolanızı mı unuttunuz?" → kurtarma anahtarı + yeni parola → açılır.
+19. İkinci (standart) bir kullanıcı oluştur, onunla gir → kilit ve engeller onda da geçerli; tepsi onda da çalışır.
+20. Ayarlar → Oturum açma kilidi: Kapalı / Koruma aktifken / Her zaman seçeneklerini dene.
+
+## USB kurtarma anahtarı
+21. Pasifken Ayarlar → USB kilit açma anahtarı → sürücü seç → Anahtar oluştur (sürücüde gizli `GoodByeIO.key`).
+22. Aktif et, yeniden başlat, kilit ekranındayken anahtar USB'yi tak → ~10–25 sn içinde koruma kapanır, kilit açılır, parola sıfırlanır (sonraki açılışta yeni parola istenir).
+23. Başka (anahtarsız) bir USB takmak hiçbir şeyi açmaz.
+
+## Kaldırma
+24. Ayarlar → GoodByeIO'yu kaldır → parola → UAC → servis ve dosyalar silinir, tüm engeller geri alınır.
+
+Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana iletin.
