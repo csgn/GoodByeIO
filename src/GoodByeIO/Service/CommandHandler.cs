@@ -20,7 +20,8 @@ namespace GoodByeIO.Service
         readonly object _lock = new object();
 
         public event Action UninstallApproved;
-        public string Version = "2.0.0";
+        public event Action UsbUnlocked;
+        public string Version = "2.1.0";
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
             SessionLocks locks, IUsbKeyService usb, Func<DateTime> clock)
@@ -146,8 +147,7 @@ namespace GoodByeIO.Service
                 case Cmd.Settings:
                 {
                     if (r.Settings == null) return Response.Fail(Err.Empty);
-                    LogonLock ll; var hasLl = Enum.TryParse(r.Settings.LogonLock ?? "", out ll);
-                    _store.Mutate(c => { c.StartWithWindows = r.Settings.StartWithWindows; c.Tamper = r.Settings.Tamper; if (hasLl) c.LogonLock = ll; });
+                    _store.Mutate(c => { c.StartWithWindows = r.Settings.StartWithWindows; c.Tamper = r.Settings.Tamper; });
                     _log.Info("Settings updated.");
                     return Response.Success();
                 }
@@ -183,6 +183,8 @@ namespace GoodByeIO.Service
                 _tokens.Clear();
                 _locks.UnlockAll();
             }
+            _log.Warn("Service protection relaxed: an administrator can now stop or uninstall GoodByeIO.");
+            var h = UsbUnlocked; if (h != null) h();
         }
 
         StatusDto Status(int session)
@@ -196,7 +198,7 @@ namespace GoodByeIO.Service
                 SessionLocked = _locks.IsLocked(session),
                 Categories = c.Profile.Categories.Select(x => x.ToString()).ToArray(),
                 Devices = c.Profile.Devices.ToArray(),
-                Settings = new SettingsDto { StartWithWindows = c.StartWithWindows, LogonLock = c.LogonLock.ToString(), Tamper = c.Tamper },
+                Settings = new SettingsDto { StartWithWindows = c.StartWithWindows, Tamper = c.Tamper },
                 DeviceControlSupported = SafeSupported(),
                 UsbKeyConfigured = c.UsbKeyDevice != null && c.UsbKeyHash != null,
                 LockRemainingSec = (int)Math.Ceiling(_g.LockRemaining.TotalSeconds),

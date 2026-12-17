@@ -13,14 +13,13 @@ namespace GoodByeIO.UI
         readonly List<LockForm> _forms = new List<LockForm>();
         readonly Timer _poll = new Timer { Interval = 1500 };
         KeyboardHook _hook;
-        int _unreachable;
         public bool IsOpen { get; private set; }
         public event Action Closed;
 
         public void Open()
         {
             if (IsOpen) return;
-            IsOpen = true; _unreachable = 0;
+            IsOpen = true;
             foreach (var s in Screen.AllScreens)
             {
                 var f = new LockForm(s, s.Primary, this);
@@ -42,9 +41,6 @@ namespace GoodByeIO.UI
             var r = await Svc.CallAsync(new Request { Cmd = Cmd.Status });
             if (!IsOpen) return;
             if (r.Ok && !r.Status.SessionLocked) { Close(); return; }
-            // Servis 30 sn boyunca yoksa kullaniciyi kilitli birakma (engeller kayit defterinde kalir).
-            _unreachable = r.Ok ? 0 : _unreachable + 1;
-            if (_unreachable >= 20) { Close(); return; }
             foreach (var f in _forms) { f.TopMost = true; if (f.IsMain && !f.ContainsFocus) { f.Activate(); f.FocusInput(); } }
             _poll.Start();
         }

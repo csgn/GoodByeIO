@@ -24,7 +24,6 @@ namespace GoodByeIO.Ipc
     [DataContract] public class SettingsDto
     {
         [DataMember] public bool StartWithWindows;
-        [DataMember] public string LogonLock;
         [DataMember] public bool Tamper;
     }
 

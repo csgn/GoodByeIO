@@ -92,10 +92,6 @@ namespace GoodByeIO.UI
             var startup = new ToggleSwitch(); startup.SetChecked(_st.Settings.StartWithWindows, false);
             Row(new SettingRow(Glyph.Power, Strings.T("settings.startup"), Strings.T("settings.startup.sub"), startup, RowW));
 
-            var lockC = Combo(150, Strings.T("lock.Off"), Strings.T("lock.WhenActive"), Strings.T("lock.Always"));
-            lockC.SelectedIndex = _st.Settings.LogonLock == "Off" ? 0 : _st.Settings.LogonLock == "Always" ? 2 : 1;
-            Row(new SettingRow(Glyph.Lock, Strings.T("settings.logonlock"), Strings.T("settings.logonlock.sub"), lockC, RowW));
-
             var tamper = new ToggleSwitch(); tamper.SetChecked(_st.Settings.Tamper, false);
             Row(new SettingRow(Glyph.Shield, Strings.T("settings.tamper"), Strings.T("settings.tamper.sub"), tamper, RowW));
 
@@ -105,13 +101,12 @@ namespace GoodByeIO.UI
                 var r = await Svc.CallAsync(new Request
                 {
                     Cmd = Cmd.Settings,
-                    Settings = new SettingsDto { StartWithWindows = startup.Checked, Tamper = tamper.Checked, LogonLock = lockC.SelectedIndex == 0 ? "Off" : lockC.SelectedIndex == 2 ? "Always" : "WhenActive" }
+                    Settings = new SettingsDto { StartWithWindows = startup.Checked, Tamper = tamper.Checked }
                 });
                 if (!IsDisposed) Shell.HandleAuthError(r);
             };
             startup.CheckedChanged += (s, e) => save();
             tamper.CheckedChanged += (s, e) => save();
-            lockC.SelectedIndexChanged += (s, e) => save();
 
             Section("settings.security");
             Row(new SettingRow(Glyph.Key, Strings.T("settings.changepw"), null, null, RowW, () => Shell.Navigate(new ChangePasswordPage())));

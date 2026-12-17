@@ -1,4 +1,4 @@
-GoodByeIO 2.0.0
+GoodByeIO 2.1.0
 ===============
 
 EN — Blocks data ports (USB storage, CD/DVD, phones/cameras, printers) so data cannot be copied off
@@ -10,8 +10,13 @@ Install
   2. Create a password and store the recovery key that is shown once.
   3. Click the shield card to turn protection on. Group blocking also covers devices plugged in later.
 
+Sign-in lock: while "Start with Windows" is on (default), every sign-in shows a full-screen lock
+before the desktop. While locked, Explorer, Run, Command Prompt, Registry Editor and Task Manager
+are unavailable; they return after unlocking.
+
 Forgot your password?  Use the recovery key ("Forgot password?").
 Lost the recovery key too?  Plug in the GoodByeIO USB unlock key (Settings > USB unlock key).
+  It turns protection off, unlocks, resets the password and lets an administrator stop/uninstall the service.
 Uninstall:  Settings > Uninstall GoodByeIO (password required).
 
 Requirements: Windows 10 / 11, .NET Framework 4.8 (built in). Per-device blocking needs Windows 10 2004+.
@@ -25,8 +30,13 @@ Kurulum
   2. Parola oluşturun; bir kez gösterilen kurtarma anahtarını saklayın.
   3. Korumayı açmak için kalkan kartına tıklayın. Grup engeli sonradan takılan cihazları da kapsar.
 
+Giriş kilidi: "Windows ile başlat" açıkken (varsayılan) her oturum açılışında masaüstünden önce tam
+ekran kilit gelir. Kilitliyken Gezgin, Çalıştır, Komut İstemi, Kayıt Defteri Düzenleyicisi ve Görev
+Yöneticisi kullanılamaz; kilit açılınca geri gelir.
+
 Parolayı mı unuttunuz?  Kurtarma anahtarını kullanın ("Parolanızı mı unuttunuz?").
 O da mı kayıp?  GoodByeIO USB kilit açma anahtarını takın (Ayarlar > USB kilit açma anahtarı).
+  Korumayı kapatır, kilidi açar, parolayı sıfırlar ve yöneticinin servisi durdurup kaldırmasına izin verir.
 Kaldırma:  Ayarlar > GoodByeIO'yu kaldır (parola gerekir).
 
 Known limits / Bilinen sınırlar: a determined administrator (Safe Mode, taking ownership, removing the

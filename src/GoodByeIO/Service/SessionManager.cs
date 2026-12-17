@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using GoodByeIO.Core;
@@ -7,11 +10,16 @@ using GoodByeIO.Native;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Her kullanici oturumunda tepsi uygulamasini baslatir; kilitliyken kapatilirsa yeniden baslatir.</summary>
+    /// <summary>
+    /// Her kullanici oturumunda tepsi uygulamasini baslatir; kilitliyken kapatilirsa yeniden baslatir.
+    /// Kilitliyken o oturumda Gezgin'i (gorev cubugu, Baslat, Calistir) kapali tutar, kilit kalkinca geri acar.
+    /// </summary>
     public class SessionManager
     {
         readonly ConfigStore _store; readonly SessionLocks _locks; readonly LockPolicy _policy; readonly Logger _log; readonly string _exe;
         readonly Dictionary<int, IntPtr> _procs = new Dictionary<int, IntPtr>();
+        readonly HashSet<int> _loggingOff = new HashSet<int>();
+        static readonly string ExplorerExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         readonly object _lock = new object();
         volatile bool _stopping;
 
@@ -19,6 +27,47 @@ namespace GoodByeIO.Service
         {
             _store = store; _locks = locks; _policy = policy; _log = log; _exe = exePath;
             _locks.Changed += SyncPolicy;
+            _locks.Locked += StartExplorerGuard;
+            _locks.Unlocked += OnUnlocked;
+        }
+
+        void StartExplorerGuard(int session)
+        {
+            new Thread(() =>
+            {
+                bool logged = false;
+                while (!_stopping && _locks.IsLocked(session))
+                {
+                    try
+                    {
+                        foreach (var p in Process.GetProcessesByName("explorer").Where(x => x.SessionId == session))
+                            using (p)
+                            {
+                                p.Kill();
+                                if (!logged) { _log.Info("Explorer closed in locked session " + session + "."); logged = true; }
+                            }
+                    }
+                    catch (Exception ex) { _log.Warn("Explorer guard: " + ex.Message); }
+                    Thread.Sleep(500);
+                }
+            }) { IsBackground = true, Name = "explorer-guard-" + session }.Start();
+        }
+
+        void OnUnlocked(int session)
+        {
+            lock (_lock) { if (_loggingOff.Remove(session)) return; }
+            if (_stopping) return;
+            new Thread(() =>
+            {
+                Thread.Sleep(600); // koruma dongusunun durmasini bekle
+                try
+                {
+                    if (Process.GetProcessesByName("explorer").Any(x => x.SessionId == session)) return;
+                    var h = StartAsUser(session, ExplorerExe, "\"" + ExplorerExe + "\"");
+                    if (h != IntPtr.Zero) { Win32.CloseHandle(h); _log.Info("Explorer restarted in session " + session + "."); }
+                }
+                catch (Exception ex) { _log.Error("Explorer restart failed: " + ex.Message); }
+            }) { IsBackground = true }.Start();
         }
 
         void SyncPolicy()
@@ -47,6 +96,7 @@ namespace GoodByeIO.Service
 
         public void OnLogoff(int session)
         {
+            if (_locks.IsLocked(session)) lock (_lock) _loggingOff.Add(session);
             _locks.Unlock(session);
             lock (_lock) _procs.Remove(session);
         }
@@ -74,27 +124,34 @@ namespace GoodByeIO.Service
         public void Launch(int session)
         {
             lock (_lock) { if (_procs.ContainsKey(session)) return; }
+            var proc = StartAsUser(session, _exe, "\"" + _exe + "\" --tray");
+            if (proc == IntPtr.Zero) return;
+            lock (_lock) _procs[session] = proc;
+            _log.Info("Tray started in session " + session + ".");
+            var started = DateTime.UtcNow;
+            new Thread(() => Watch(session, proc, started)) { IsBackground = true }.Start();
+        }
+
+        /// <summary>Verilen oturumdaki kullanici adina bir surec baslatir; surec tanitici dondurur (basarisizsa Zero).</summary>
+        IntPtr StartAsUser(int session, string app, string cmd)
+        {
             IntPtr userToken = IntPtr.Zero, primary = IntPtr.Zero, env = IntPtr.Zero;
             try
             {
-                if (!Win32.WTSQueryUserToken((uint)session, out userToken)) { _log.Warn("No user token for session " + session + " (" + Marshal.GetLastWin32Error() + ")."); return; }
-                if (!Win32.DuplicateTokenEx(userToken, 0x02000000 /*MAXIMUM_ALLOWED*/, IntPtr.Zero, 2 /*Impersonation*/, 1 /*Primary*/, out primary)) return;
+                if (!Win32.WTSQueryUserToken((uint)session, out userToken)) { _log.Warn("No user token for session " + session + " (" + Marshal.GetLastWin32Error() + ")."); return IntPtr.Zero; }
+                if (!Win32.DuplicateTokenEx(userToken, 0x02000000 /*MAXIMUM_ALLOWED*/, IntPtr.Zero, 2 /*Impersonation*/, 1 /*Primary*/, out primary)) return IntPtr.Zero;
                 Win32.CreateEnvironmentBlock(out env, primary, false);
                 var si = new Win32.STARTUPINFO { cb = Marshal.SizeOf(typeof(Win32.STARTUPINFO)), lpDesktop = @"winsta0\default" };
                 Win32.PROCESS_INFORMATION pi;
-                var cmd = "\"" + _exe + "\" --tray";
-                if (!Win32.CreateProcessAsUser(primary, _exe, cmd, IntPtr.Zero, IntPtr.Zero, false, Win32.CREATE_UNICODE_ENVIRONMENT, env, System.IO.Path.GetDirectoryName(_exe), ref si, out pi))
+                if (!Win32.CreateProcessAsUser(primary, app, cmd, IntPtr.Zero, IntPtr.Zero, false, Win32.CREATE_UNICODE_ENVIRONMENT, env, Path.GetDirectoryName(app), ref si, out pi))
                 {
-                    _log.Error("Tray launch failed in session " + session + " (" + Marshal.GetLastWin32Error() + ").");
-                    return;
+                    _log.Error("Process start failed in session " + session + " (" + Marshal.GetLastWin32Error() + "): " + app);
+                    return IntPtr.Zero;
                 }
                 Win32.CloseHandle(pi.hThread);
-                lock (_lock) _procs[session] = pi.hProcess;
-                _log.Info("Tray started in session " + session + ".");
-                var started = DateTime.UtcNow;
-                new Thread(() => Watch(session, pi.hProcess, started)) { IsBackground = true }.Start();
+                return pi.hProcess;
             }
-            catch (Exception ex) { _log.Error("Tray launch error: " + ex.Message); }
+            catch (Exception ex) { _log.Error("Process start error: " + ex.Message); return IntPtr.Zero; }
             finally
             {
                 if (env != IntPtr.Zero) Win32.DestroyEnvironmentBlock(env);

@@ -211,9 +211,9 @@ public class CommandHandlerTests
     [Fact]
     public void Settings_SavedAndReturnedInStatus()
     {
-        Call(new Request { Cmd = Cmd.Settings, Token = Token(), Settings = new SettingsDto { StartWithWindows = false, LogonLock = "Always", Tamper = false } });
+        Call(new Request { Cmd = Cmd.Settings, Token = Token(), Settings = new SettingsDto { StartWithWindows = false, Tamper = false } });
         var s = Call(new Request { Cmd = Cmd.Status }).Status.Settings;
-        Assert.False(s.StartWithWindows); Assert.Equal("Always", s.LogonLock); Assert.False(s.Tamper);
+        Assert.False(s.StartWithWindows); Assert.False(s.Tamper);
     }
 
     [Fact]
@@ -245,5 +245,13 @@ public class CommandHandlerTests
     {
         var r = Json.Read<Request>(Json.Write(new Request { Cmd = Cmd.Apply, Categories = new[] { "CdDvd" }, Devices = new[] { @"USB\A&B" } }));
         Assert.Equal(Cmd.Apply, r.Cmd); Assert.Equal(@"USB\A&B", r.Devices[0]);
+    }
+
+    [Fact]
+    public void UsbKeyVerified_RaisesUsbUnlocked()
+    {
+        bool raised = false; h.UsbUnlocked += () => raised = true;
+        h.OnUsbKeyVerified();
+        Assert.True(raised);
     }
 }

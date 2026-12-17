@@ -1,4 +1,4 @@
-# GoodByeIO v2 — VM test listesi
+# GoodByeIO v2.1 — VM test listesi
 
 > Sadece VM'de, anlık görüntü (snapshot) alarak test edin. Giriş kilidi ve kurcalama koruması kendinizi dışarıda bırakabilir; kurtarma anahtarını not edin.
 
@@ -28,15 +28,16 @@
 15. Yönetici cmd: `sc stop GoodByeIO` → erişim reddedilir. Görev Yöneticisi'nden servisi sonlandır → servis kendiliğinden yeniden başlar.
 
 ## Giriş kilidi ve çoklu kullanıcı
-16. Aktifken yeniden başlat → oturum açınca tam ekran kilit (tüm monitörler). Win, Alt+Tab, Alt+F4, Ctrl+Esc, Ctrl+Shift+Esc çalışmaz. Ctrl+Alt+Del ekranında Görev Yöneticisi pasif.
+16. "Windows ile başlat" açık, koruma **pasif** iken yeniden başlat → oturum açınca tam ekran kilit (tüm monitörler). Görev çubuğu/Başlat yok (Gezgin kapalı). Win, Win+R, Alt+Tab, Alt+F4, Ctrl+Esc, Ctrl+Shift+Esc çalışmaz. Ctrl+Alt+Del ekranında Görev Yöneticisi pasif. Kilit açılınca Gezgin geri gelir; cmd, regedit, Çalıştır, Görev Yöneticisi yeniden açılır.
+16b. Kilitliyken servisi bir şekilde sonlandırmayı dene → kilit **açılmamalı**, servis kendini yeniden başlatmalı.
 17. Yanlış parola ×3 → 30 sn bekleme. Doğru parola → masaüstü.
 18. Kilitte "Parolanızı mı unuttunuz?" → kurtarma anahtarı + yeni parola → açılır.
 19. İkinci (standart) bir kullanıcı oluştur, onunla gir → kilit ve engeller onda da geçerli; tepsi onda da çalışır.
-20. Ayarlar → Oturum açma kilidi: Kapalı / Koruma aktifken / Her zaman seçeneklerini dene.
+20. Ayarlar → "Windows ile başlat" kapat → yeniden başlat → kilit gelmez, tepsi otomatik açılmaz (engeller aktifse yine geçerli).
 
 ## USB kurtarma anahtarı
 21. Pasifken Ayarlar → USB kilit açma anahtarı → sürücü seç → Anahtar oluştur (sürücüde gizli `GoodByeIO.key`).
-22. Aktif et, yeniden başlat, kilit ekranındayken anahtar USB'yi tak → ~10–25 sn içinde koruma kapanır, kilit açılır, parola sıfırlanır (sonraki açılışta yeni parola istenir).
+22. Aktif et, yeniden başlat, kilit ekranındayken anahtar USB'yi tak → ~10–25 sn içinde koruma kapanır, kilit açılır, parola sıfırlanır (sonraki açılışta yeni parola istenir). Ardından yönetici cmd: `sc stop GoodByeIO` **çalışmalı**.
 23. Başka (anahtarsız) bir USB takmak hiçbir şeyi açmaz.
 
 ## Kaldırma

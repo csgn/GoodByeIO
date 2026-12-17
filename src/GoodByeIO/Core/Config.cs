@@ -3,8 +3,6 @@ using System.Linq;
 
 namespace GoodByeIO.Core
 {
-    public enum LogonLock { Off, WhenActive, Always }
-
     /// <summary>Servisin kalici ayarlari (HKLM\SOFTWARE\GoodByeIO\Config).</summary>
     public class Config
     {
@@ -13,15 +11,12 @@ namespace GoodByeIO.Core
         public bool Active;
         public Profile Profile = Profile.Default();
         public bool StartWithWindows = true;
-        public LogonLock LogonLock = LogonLock.WhenActive;
         public bool Tamper = true;
         public string UsbKeyDevice;
         public string UsbKeyHash;
 
-        public bool LockRequired
-        {
-            get { return LogonLock == LogonLock.Always || (LogonLock == LogonLock.WhenActive && Active); }
-        }
+        /// <summary>"Windows ile baslat" aciksa her oturum acilisinda kilit (koruma pasif olsa bile).</summary>
+        public bool LockRequired { get { return StartWithWindows; } }
 
         public static Config Load(IRegistry r)
         {
@@ -39,7 +34,6 @@ namespace GoodByeIO.Core
             }
             var sw = r.GetDword(KeyPath, "StartWithWindows"); if (sw.HasValue) c.StartWithWindows = sw == 1;
             var tp = r.GetDword(KeyPath, "Tamper"); if (tp.HasValue) c.Tamper = tp == 1;
-            LogonLock ll; if (Enum.TryParse(r.GetString(KeyPath, "LogonLock") ?? "", out ll)) c.LogonLock = ll;
             c.UsbKeyDevice = r.GetString(KeyPath, "UsbKeyDevice");
             c.UsbKeyHash = r.GetString(KeyPath, "UsbKeyHash");
             if (string.IsNullOrEmpty(c.UsbKeyDevice)) c.UsbKeyDevice = null;
@@ -54,7 +48,6 @@ namespace GoodByeIO.Core
             r.SetString(KeyPath, "Devices", string.Join("|", Profile.Devices));
             r.SetDword(KeyPath, "StartWithWindows", StartWithWindows ? 1 : 0);
             r.SetDword(KeyPath, "Tamper", Tamper ? 1 : 0);
-            r.SetString(KeyPath, "LogonLock", LogonLock.ToString());
             r.SetString(KeyPath, "UsbKeyDevice", UsbKeyDevice ?? "");
             r.SetString(KeyPath, "UsbKeyHash", UsbKeyHash ?? "");
         }
@@ -62,7 +55,7 @@ namespace GoodByeIO.Core
         public bool SameAs(Config o)
         {
             return o != null && Active == o.Active && Profile.SameAs(o.Profile) && StartWithWindows == o.StartWithWindows
-                && LogonLock == o.LogonLock && Tamper == o.Tamper
+                && Tamper == o.Tamper
                 && (UsbKeyDevice ?? "") == (o.UsbKeyDevice ?? "") && (UsbKeyHash ?? "") == (o.UsbKeyHash ?? "");
         }
 

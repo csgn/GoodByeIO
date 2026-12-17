@@ -14,7 +14,7 @@ namespace GoodByeIO.Service
         }
 
         Logger _log; ConfigStore _store; SessionManager _sessions; TamperWatcher _watcher; PipeServer _pipe; LockPolicy _policy;
-        volatile bool _uninstalling;
+        volatile bool _uninstalling, _relaxed;
 
         public GoodByeService()
         {
@@ -38,7 +38,8 @@ namespace GoodByeIO.Service
             var handler = new CommandHandler(engine, gate, _store, pnp, _log, locks, usb, () => DateTime.Now);
             usb.Verified = handler.OnUsbKeyVerified;
             handler.UninstallApproved += () => { _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); };
-            _store.Changed += () => { if (!_uninstalling) ServiceSecurity.Apply(_store.Current.Tamper, _log); };
+            handler.UsbUnlocked += () => { _relaxed = true; ServiceSecurity.Apply(false, _log); };
+            _store.Changed += () => { if (!_uninstalling && !_relaxed) ServiceSecurity.Apply(_store.Current.Tamper, _log); };
 
             _sessions = new SessionManager(_store, locks, _policy, _log, System.Reflection.Assembly.GetExecutingAssembly().Location);
             _watcher = new TamperWatcher(engine, _store, _log, () => usb.Busy || _uninstalling, usb.Tick);
