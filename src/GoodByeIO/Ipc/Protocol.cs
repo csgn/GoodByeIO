@@ -1,0 +1,129 @@
+using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+
+namespace GoodByeIO.Ipc
+{
+    public static class Cmd
+    {
+        public const string Status = "status", Setup = "setup", Auth = "auth", Verify = "verify", Unlock = "unlock",
+            Recover = "recover", Devices = "devices", Checks = "checks", Log = "log", ClearLog = "clearlog",
+            Activate = "activate", Deactivate = "deactivate", Apply = "apply", Settings = "settings",
+            ChangePassword = "changepw", RegenRecovery = "regenrecovery", Drives = "drives",
+            PrepareKey = "preparekey", RemoveKey = "removekey", Uninstall = "uninstall";
+    }
+
+    public static class Err
+    {
+        public const string Auth = "auth", Wrong = "wrong", Locked = "locked", NotSet = "notset", Already = "already",
+            Active = "active", Empty = "empty", Unknown = "unknown", Partial = "partial", Usb = "usb", Internal = "internal",
+            NoService = "noservice";
+    }
+
+    [DataContract] public class SettingsDto
+    {
+        [DataMember] public bool StartWithWindows;
+        [DataMember] public string LogonLock;
+        [DataMember] public bool Tamper;
+    }
+
+    [DataContract] public class StatusDto
+    {
+        [DataMember] public bool Active;
+        [DataMember] public bool PasswordSet;
+        [DataMember] public bool HasRecovery;
+        [DataMember] public bool SessionLocked;
+        [DataMember] public string[] Categories;
+        [DataMember] public string[] Devices;
+        [DataMember] public SettingsDto Settings;
+        [DataMember] public bool DeviceControlSupported;
+        [DataMember] public bool UsbKeyConfigured;
+        [DataMember] public int LockRemainingSec;
+        [DataMember] public string Version;
+    }
+
+    [DataContract] public class DeviceDto
+    {
+        [DataMember] public string Id;
+        [DataMember] public string Name;
+        [DataMember] public string Category;
+        [DataMember] public bool IsHid;
+        [DataMember] public bool Disabled;
+    }
+
+    [DataContract] public class CheckDto
+    {
+        [DataMember] public string Category;
+        [DataMember] public string Item;
+        [DataMember] public string Expected;
+        [DataMember] public string Actual;
+        [DataMember] public bool Ok;
+    }
+
+    [DataContract] public class LogDto
+    {
+        [DataMember] public string Time;
+        [DataMember] public string Level;
+        [DataMember] public string Message;
+    }
+
+    [DataContract] public class DriveDto
+    {
+        [DataMember] public string Letter;
+        [DataMember] public string Label;
+        [DataMember] public string DeviceId;
+        [DataMember] public string Size;
+    }
+
+    [DataContract] public class Request
+    {
+        [DataMember] public string Cmd;
+        [DataMember] public string Token;
+        [DataMember] public string Password;
+        [DataMember] public string NewPassword;
+        [DataMember] public string RecoveryKey;
+        [DataMember] public string[] Categories;
+        [DataMember] public string[] Devices;
+        [DataMember] public SettingsDto Settings;
+        [DataMember] public string Drive;
+    }
+
+    [DataContract] public class Response
+    {
+        [DataMember] public bool Ok;
+        [DataMember] public bool Final = true;
+        [DataMember] public string Error;
+        [DataMember] public string Progress;
+        [DataMember] public int Failed;
+        [DataMember] public string Token;
+        [DataMember] public string RecoveryKey;
+        [DataMember] public StatusDto Status;
+        [DataMember] public DeviceDto[] Devices;
+        [DataMember] public CheckDto[] Checks;
+        [DataMember] public LogDto[] Log;
+        [DataMember] public DriveDto[] Drives;
+
+        public static Response Fail(string err) { return new Response { Ok = false, Error = err }; }
+        public static Response Success() { return new Response { Ok = true }; }
+        public static Response Step(string key) { return new Response { Ok = true, Final = false, Progress = key }; }
+    }
+
+    public static class Json
+    {
+        public static string Write<T>(T obj)
+        {
+            using (var ms = new MemoryStream())
+            {
+                new DataContractJsonSerializer(typeof(T)).WriteObject(ms, obj);
+                return Encoding.UTF8.GetString(ms.ToArray());
+            }
+        }
+
+        public static T Read<T>(string json)
+        {
+            using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(ms);
+        }
+    }
+}

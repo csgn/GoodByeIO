@@ -61,3 +61,27 @@ public class ConfigTests
         c.LogonLock = LogonLock.Always; c.Active = false; Assert.True(c.LockRequired);
     }
 }
+
+public class ConfigStoreTests
+{
+    [Fact]
+    public void RepairIfTampered_RewritesRegistryFromMemory()
+    {
+        var reg = new FakeRegistry();
+        var s = new GoodByeIO.Service.ConfigStore(reg);
+        s.Mutate(c => c.Active = true);
+        Assert.False(s.RepairIfTampered());
+        reg.SetDword(Config.KeyPath, "Active", 0);
+        Assert.True(s.RepairIfTampered());
+        Assert.Equal(1, reg.GetDword(Config.KeyPath, "Active"));
+    }
+
+    [Fact]
+    public void Mutate_RaisesChanged()
+    {
+        var s = new GoodByeIO.Service.ConfigStore(new FakeRegistry()); int n = 0;
+        s.Changed += () => n++;
+        s.Mutate(c => c.Tamper = false);
+        Assert.Equal(1, n);
+    }
+}

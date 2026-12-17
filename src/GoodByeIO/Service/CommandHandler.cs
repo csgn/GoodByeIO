@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using GoodByeIO.Core;
+using GoodByeIO.Ipc;
+
+namespace GoodByeIO.Service
+{
+    /// <summary>Servisin is kurallari: kimlik dogrulama, belirtecler, profil, aktif/pasif, kurtarma.</summary>
+    public class CommandHandler
+    {
+        static readonly TimeSpan TokenLife = TimeSpan.FromMinutes(15);
+        static readonly HashSet<string> TokenCommands = new HashSet<string> { Cmd.Devices, Cmd.Checks, Cmd.Log, Cmd.ClearLog,
+            Cmd.Activate, Cmd.Apply, Cmd.Settings, Cmd.Drives, Cmd.PrepareKey, Cmd.RemoveKey };
+
+        readonly ShieldEngine _e; readonly PasswordGate _g; readonly ConfigStore _store; readonly IDeviceControl _dev;
+        readonly Logger _log; readonly SessionLocks _locks; readonly IUsbKeyService _usb; readonly Func<DateTime> _clock;
+        readonly Dictionary<string, Tuple<int, DateTime>> _tokens = new Dictionary<string, Tuple<int, DateTime>>();
+        readonly object _lock = new object();
+
+        public event Action UninstallApproved;
+        public string Version = "2.0.0";
+
+        public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
+            SessionLocks locks, IUsbKeyService usb, Func<DateTime> clock)
+        {
+            _e = e; _g = g; _store = store; _dev = dev; _log = log; _locks = locks; _usb = usb; _clock = clock;
+        }
+
+        public Response Handle(Request r, int session, Action<Response> progress)
+        {
+            if (r == null || r.Cmd == null) return Response.Fail(Err.Unknown);
+            Action<string> step = k => { if (progress != null) progress(Response.Step(k)); };
+            lock (_lock)
+            {
+                try { return Dispatch(r, session, step); }
+                catch (Exception ex) { _log.Error("Command '" + r.Cmd + "' failed: " + ex.Message); return Response.Fail(Err.Internal); }
+            }
+        }
+
+        Response Dispatch(Request r, int session, Action<string> step)
+        {
+            switch (r.Cmd)
+            {
+                case Cmd.Status: return new Response { Ok = true, Status = Status(session) };
+                case Cmd.Setup:
+                    if (_g.IsSet) return Response.Fail(Err.Already);
+                    if (string.IsNullOrEmpty(r.NewPassword)) return Response.Fail(Err.Empty);
+                    _g.Set(r.NewPassword);
+                    return new Response { Ok = true, RecoveryKey = _g.CreateRecoveryKey(), Token = NewToken(session) };
+                case Cmd.Auth:
+                {
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
+                    return new Response { Ok = true, Token = NewToken(session) };
+                }
+                case Cmd.Verify:
+                {
+                    var err = CheckPassword(r.Password); return err != null ? Response.Fail(err) : Response.Success();
+                }
+                case Cmd.Unlock:
+                {
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
+                    _locks.Unlock(session); _log.Info("Session " + session + " unlocked.");
+                    return Response.Success();
+                }
+                case Cmd.Recover:
+                {
+                    if (string.IsNullOrEmpty(r.NewPassword)) return Response.Fail(Err.Empty);
+                    var v = _g.VerifyRecovery(r.RecoveryKey);
+                    if (v != VerifyResult.Ok) return Response.Fail(v == VerifyResult.LockedOut ? Err.Locked : Err.Wrong);
+                    _g.Set(r.NewPassword);
+                    _locks.Unlock(session);
+                    _log.Warn("Password reset with recovery key (session " + session + ").");
+                    return new Response { Ok = true, Token = NewToken(session) };
+                }
+                case Cmd.ChangePassword:
+                {
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
+                    if (string.IsNullOrEmpty(r.NewPassword)) return Response.Fail(Err.Empty);
+                    _g.Set(r.NewPassword); return Response.Success();
+                }
+                case Cmd.RegenRecovery:
+                {
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
+                    return new Response { Ok = true, RecoveryKey = _g.CreateRecoveryKey() };
+                }
+                case Cmd.Deactivate:
+                {
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
+                    step("step.prepare");
+                    var res = _e.Restore(step);
+                    _store.Mutate(c => c.Active = false);
+                    step("step.done");
+                    _log.Info("Protection deactivated.");
+                    return Result(res);
+                }
+                case Cmd.Uninstall:
+                {
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
+                    _e.Restore();
+                    _store.Mutate(c => c.Active = false);
+                    _locks.UnlockAll();
+                    _log.Warn("Uninstall approved.");
+                    var h = UninstallApproved; if (h != null) h();
+                    return Response.Success();
+                }
+            }
+
+            // Asagidaki komutlar gecerli bir oturum belirteci ister.
+            if (!TokenCommands.Contains(r.Cmd)) return Response.Fail(Err.Unknown);
+            if (!ValidToken(r.Token, session)) return Response.Fail(Err.Auth);
+            var cfg = _store.Current;
+            switch (r.Cmd)
+            {
+                case Cmd.Devices:
+                    return new Response { Ok = true, Devices = _dev.List().Select(d => new DeviceDto { Id = d.InstanceId, Name = d.Name, Category = d.Category.HasValue ? d.Category.Value.ToString() : null, IsHid = d.IsHid, Disabled = d.Disabled }).ToArray() };
+                case Cmd.Checks:
+                    return new Response { Ok = true, Checks = _e.Check(Profile.AllCategories).Select(c => new CheckDto { Category = c.Category.ToString(), Item = c.Item, Expected = c.Expected, Actual = c.Actual, Ok = c.Ok }).ToArray() };
+                case Cmd.Log:
+                    return new Response { Ok = true, Log = _log.Entries.Skip(Math.Max(0, _log.Entries.Count - 400)).Select(x => new LogDto { Time = x.Time.ToString("yyyy-MM-dd HH:mm:ss"), Level = x.Level, Message = x.Message }).ToArray() };
+                case Cmd.ClearLog:
+                    _log.Clear(); return Response.Success();
+                case Cmd.Activate:
+                {
+                    var p = ProfileFrom(r, cfg.Profile);
+                    step("step.prepare");
+                    _store.Mutate(c => c.Profile = p);
+                    var res = _e.Sync(p, step);
+                    _store.Mutate(c => c.Active = true);
+                    step("step.watch");
+                    step("step.done");
+                    _log.Info("Protection activated: " + string.Join(", ", p.Categories) + (p.Devices.Count > 0 ? " + " + p.Devices.Count + " device(s)" : ""));
+                    return Result(res);
+                }
+                case Cmd.Apply:
+                {
+                    var p = ProfileFrom(r, cfg.Profile);
+                    _store.Mutate(c => c.Profile = p);
+                    if (!cfg.Active) { _log.Info("Profile saved (inactive)."); return Response.Success(); }
+                    step("step.prepare");
+                    var res = _e.Sync(p, step);
+                    step("step.done");
+                    return Result(res);
+                }
+                case Cmd.Settings:
+                {
+                    if (r.Settings == null) return Response.Fail(Err.Empty);
+                    LogonLock ll; var hasLl = Enum.TryParse(r.Settings.LogonLock ?? "", out ll);
+                    _store.Mutate(c => { c.StartWithWindows = r.Settings.StartWithWindows; c.Tamper = r.Settings.Tamper; if (hasLl) c.LogonLock = ll; });
+                    _log.Info("Settings updated.");
+                    return Response.Success();
+                }
+                case Cmd.Drives:
+                    if (cfg.Active) return Response.Fail(Err.Active);
+                    return new Response { Ok = true, Drives = _usb.ListDrives().ToArray() };
+                case Cmd.PrepareKey:
+                {
+                    if (cfg.Active) return Response.Fail(Err.Active);
+                    string id, hash;
+                    if (!_usb.Prepare(r.Drive, out id, out hash)) return Response.Fail(Err.Usb);
+                    _store.Mutate(c => { c.UsbKeyDevice = id; c.UsbKeyHash = hash; });
+                    _log.Info("USB unlock key prepared on " + r.Drive + " (" + id + ").");
+                    return Response.Success();
+                }
+                case Cmd.RemoveKey:
+                    _store.Mutate(c => { c.UsbKeyDevice = null; c.UsbKeyHash = null; });
+                    _log.Info("USB unlock key removed.");
+                    return Response.Success();
+            }
+            return Response.Fail(Err.Unknown);
+        }
+
+        /// <summary>Gecerli USB anahtari takildiginda: korumayi kapat, parolayi sifirla, tum kilitleri ac.</summary>
+        public void OnUsbKeyVerified()
+        {
+            lock (_lock)
+            {
+                _log.Warn("Valid USB unlock key detected: deactivating protection and clearing password.");
+                _e.Restore();
+                _store.Mutate(c => c.Active = false);
+                _g.Reset();
+                _tokens.Clear();
+                _locks.UnlockAll();
+            }
+        }
+
+        StatusDto Status(int session)
+        {
+            var c = _store.Current;
+            return new StatusDto
+            {
+                Active = c.Active,
+                PasswordSet = _g.IsSet,
+                HasRecovery = _g.HasRecoveryKey,
+                SessionLocked = _locks.IsLocked(session),
+                Categories = c.Profile.Categories.Select(x => x.ToString()).ToArray(),
+                Devices = c.Profile.Devices.ToArray(),
+                Settings = new SettingsDto { StartWithWindows = c.StartWithWindows, LogonLock = c.LogonLock.ToString(), Tamper = c.Tamper },
+                DeviceControlSupported = SafeSupported(),
+                UsbKeyConfigured = c.UsbKeyDevice != null && c.UsbKeyHash != null,
+                LockRemainingSec = (int)Math.Ceiling(_g.LockRemaining.TotalSeconds),
+                Version = Version
+            };
+        }
+
+        bool SafeSupported() { try { return _dev.IsSupported; } catch { return false; } }
+
+        static Response Result(ApplyResult res)
+        {
+            return new Response { Ok = res.Success, Error = res.Success ? null : Err.Partial, Failed = res.Failed };
+        }
+
+        static Profile ProfileFrom(Request r, Profile current)
+        {
+            IEnumerable<Category> cats = current.Categories;
+            if (r.Categories != null)
+                cats = r.Categories.Select(x => { Category v; return Enum.TryParse(x ?? "", out v) && Enum.IsDefined(typeof(Category), v) ? (Category?)v : null; })
+                    .Where(x => x.HasValue).Select(x => x.Value);
+            var devs = r.Devices != null ? r.Devices.Where(x => !string.IsNullOrWhiteSpace(x) && x.IndexOf('|') < 0) : current.Devices;
+            return new Profile(cats, devs);
+        }
+
+        string CheckPassword(string pw)
+        {
+            if (!_g.IsSet) return Err.NotSet;
+            var v = _g.Verify(pw);
+            return v == VerifyResult.Ok ? null : v == VerifyResult.LockedOut ? Err.Locked : Err.Wrong;
+        }
+
+        string NewToken(int session)
+        {
+            var b = new byte[24];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(b);
+            var t = Convert.ToBase64String(b);
+            _tokens[t] = Tuple.Create(session, _clock() + TokenLife);
+            return t;
+        }
+
+        bool ValidToken(string token, int session)
+        {
+            Tuple<int, DateTime> v;
+            if (string.IsNullOrEmpty(token) || !_tokens.TryGetValue(token, out v)) return false;
+            if (v.Item1 != session || v.Item2 < _clock()) { _tokens.Remove(token); return false; }
+            _tokens[token] = Tuple.Create(session, _clock() + TokenLife);
+            return true;
+        }
+    }
+}

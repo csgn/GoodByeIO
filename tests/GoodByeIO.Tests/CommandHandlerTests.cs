@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GoodByeIO.Core;
+using GoodByeIO.Ipc;
+using GoodByeIO.Service;
+using Xunit;
+
+public class CommandHandlerTests
+{
+    FakeRegistry reg = new FakeRegistry(); FakeServices svc = new FakeServices(); FakeDevices dev = new FakeDevices(); FakeUsb usb = new FakeUsb();
+    Logger log = new Logger(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gbio-t", "h.log"));
+    DateTime now = new DateTime(2026, 12, 18, 12, 0, 0);
+    SessionLocks locks = new SessionLocks();
+    ShieldEngine engine; PasswordGate gate; ConfigStore store; CommandHandler h;
+    List<string> steps = new List<string>();
+
+    public CommandHandlerTests()
+    {
+        engine = new ShieldEngine(reg, svc, dev, log);
+        gate = new PasswordGate(reg, log, () => now);
+        store = new ConfigStore(reg);
+        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, () => now);
+    }
+
+    Response Call(Request r, int session = 1) { return h.Handle(r, session, p => steps.Add(p.Progress)); }
+    string Token(int session = 1)
+    {
+        if (!gate.IsSet) gate.Set("pw");
+        return Call(new Request { Cmd = Cmd.Auth, Password = "pw" }, session).Token;
+    }
+
+    [Fact]
+    public void Status_NoAuthNeeded()
+    {
+        var r = Call(new Request { Cmd = Cmd.Status });
+        Assert.True(r.Ok); Assert.False(r.Status.PasswordSet); Assert.False(r.Status.Active);
+        Assert.Equal(4, r.Status.Categories.Length);
+    }
+
+    [Fact]
+    public void Setup_SetsPassword_ReturnsRecoveryKeyAndToken()
+    {
+        var r = Call(new Request { Cmd = Cmd.Setup, NewPassword = "yeni" });
+        Assert.True(r.Ok); Assert.NotNull(r.RecoveryKey); Assert.NotNull(r.Token);
+        Assert.Equal(VerifyResult.Ok, gate.Verify("yeni"));
+    }
+
+    [Fact]
+    public void Setup_WhenAlreadySet_Fails()
+    {
+        gate.Set("a");
+        Assert.Equal(Err.Already, Call(new Request { Cmd = Cmd.Setup, NewPassword = "b" }).Error);
+    }
+
+    [Fact]
+    public void Setup_Empty_Fails() { Assert.Equal(Err.Empty, Call(new Request { Cmd = Cmd.Setup, NewPassword = "" }).Error); }
+
+    [Fact]
+    public void Auth_Wrong_ReturnsWrong()
+    {
+        gate.Set("pw");
+        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.Auth, Password = "x" }).Error);
+    }
+
+    [Fact]
+    public void Activate_WithoutToken_Fails()
+    {
+        Assert.Equal(Err.Auth, Call(new Request { Cmd = Cmd.Activate }).Error);
+        Assert.False(engine.IsActive);
+    }
+
+    [Fact]
+    public void Token_FromOtherSession_Rejected()
+    {
+        var t = Token(1);
+        Assert.Equal(Err.Auth, Call(new Request { Cmd = Cmd.Activate, Token = t }, 2).Error);
+    }
+
+    [Fact]
+    public void Token_Expires()
+    {
+        var t = Token();
+        now = now.AddMinutes(16);
+        Assert.Equal(Err.Auth, Call(new Request { Cmd = Cmd.Devices, Token = t }).Error);
+    }
+
+    [Fact]
+    public void Activate_AppliesProfile_StreamsProgress_SetsActive()
+    {
+        var r = Call(new Request { Cmd = Cmd.Activate, Token = Token(), Categories = new[] { "UsbStorage", "Printers" }, Devices = new string[0] });
+        Assert.True(r.Ok);
+        Assert.True(store.Current.Active);
+        Assert.True(engine.IsCategoryApplied(Category.UsbStorage));
+        Assert.False(engine.IsCategoryApplied(Category.CdDvd));
+        Assert.Equal("step.prepare", steps.First());
+        Assert.Contains("apply.UsbStorage", steps);
+        Assert.Equal("step.done", steps.Last());
+    }
+
+    [Fact]
+    public void Deactivate_TokenAloneIsNotEnough()
+    {
+        var t = Token();
+        Call(new Request { Cmd = Cmd.Activate, Token = t });
+        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.Deactivate, Token = t }).Error);
+        Assert.True(store.Current.Active);
+    }
+
+    [Fact]
+    public void Deactivate_WithPassword_Restores()
+    {
+        var t = Token();
+        Call(new Request { Cmd = Cmd.Activate, Token = t }); steps.Clear();
+        var r = Call(new Request { Cmd = Cmd.Deactivate, Password = "pw" });
+        Assert.True(r.Ok); Assert.False(store.Current.Active); Assert.False(engine.IsActive);
+        Assert.Contains("restore.UsbStorage", steps);
+    }
+
+    [Fact]
+    public void Apply_WhilePassive_OnlySavesProfile()
+    {
+        var r = Call(new Request { Cmd = Cmd.Apply, Token = Token(), Categories = new[] { "CdDvd" }, Devices = new[] { "X" } });
+        Assert.True(r.Ok);
+        Assert.False(engine.IsActive);
+        Assert.Equal(new[] { Category.CdDvd }, store.Current.Profile.Categories.ToArray());
+        Assert.Contains("X", store.Current.Profile.Devices);
+    }
+
+    [Fact]
+    public void Apply_WhileActive_Syncs()
+    {
+        var t = Token();
+        Call(new Request { Cmd = Cmd.Activate, Token = t });
+        Call(new Request { Cmd = Cmd.Apply, Token = t, Categories = new[] { "CdDvd" }, Devices = new string[0] });
+        Assert.False(engine.IsCategoryApplied(Category.UsbStorage));
+        Assert.True(engine.IsCategoryApplied(Category.CdDvd));
+    }
+
+    [Fact]
+    public void Apply_UnknownCategoryName_Ignored()
+    {
+        var r = Call(new Request { Cmd = Cmd.Apply, Token = Token(), Categories = new[] { "Nope", "Phones" } });
+        Assert.True(r.Ok);
+        Assert.Equal(new[] { Category.Phones }, store.Current.Profile.Categories.ToArray());
+    }
+
+    [Fact]
+    public void Unlock_UnlocksOnlyCallerSession()
+    {
+        gate.Set("pw"); locks.Lock(1); locks.Lock(2);
+        Assert.True(Call(new Request { Cmd = Cmd.Status }, 1).Status.SessionLocked);
+        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.Unlock, Password = "x" }, 1).Error);
+        Assert.True(Call(new Request { Cmd = Cmd.Unlock, Password = "pw" }, 1).Ok);
+        Assert.False(locks.IsLocked(1)); Assert.True(locks.IsLocked(2));
+    }
+
+    [Fact]
+    public void Recover_WithRecoveryKey_SetsNewPasswordAndUnlocks()
+    {
+        var key = Call(new Request { Cmd = Cmd.Setup, NewPassword = "eski" }).RecoveryKey;
+        locks.Lock(1);
+        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.Recover, RecoveryKey = "AAAAA", NewPassword = "yeni" }).Error);
+        var r = Call(new Request { Cmd = Cmd.Recover, RecoveryKey = key, NewPassword = "yeni" });
+        Assert.True(r.Ok); Assert.NotNull(r.Token);
+        Assert.Equal(VerifyResult.Ok, gate.Verify("yeni"));
+        Assert.False(locks.IsLocked(1));
+    }
+
+    [Fact]
+    public void RegenRecovery_RequiresPassword()
+    {
+        gate.Set("pw");
+        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.RegenRecovery, Password = "x" }).Error);
+        Assert.NotNull(Call(new Request { Cmd = Cmd.RegenRecovery, Password = "pw" }).RecoveryKey);
+    }
+
+    [Fact]
+    public void ChangePassword_RequiresCurrent()
+    {
+        gate.Set("pw");
+        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.ChangePassword, Password = "x", NewPassword = "n" }).Error);
+        Assert.True(Call(new Request { Cmd = Cmd.ChangePassword, Password = "pw", NewPassword = "n" }).Ok);
+        Assert.Equal(VerifyResult.Ok, gate.Verify("n"));
+    }
+
+    [Fact]
+    public void PrepareKey_WhileActive_Rejected_WhilePassive_SavesKey()
+    {
+        var t = Token();
+        Call(new Request { Cmd = Cmd.Activate, Token = t });
+        Assert.Equal(Err.Active, Call(new Request { Cmd = Cmd.PrepareKey, Token = t, Drive = "E:" }).Error);
+        Call(new Request { Cmd = Cmd.Deactivate, Password = "pw" });
+        Assert.True(Call(new Request { Cmd = Cmd.PrepareKey, Token = t, Drive = "E:" }).Ok);
+        Assert.Equal(@"USB\VID_1&PID_2\SER", store.Current.UsbKeyDevice);
+        Assert.True(Call(new Request { Cmd = Cmd.Status }).Status.UsbKeyConfigured);
+    }
+
+    [Fact]
+    public void UsbKeyVerified_DeactivatesClearsPasswordUnlocksAll()
+    {
+        var t = Token();
+        Call(new Request { Cmd = Cmd.Activate, Token = t });
+        locks.Lock(1); locks.Lock(5);
+        h.OnUsbKeyVerified();
+        Assert.False(store.Current.Active); Assert.False(engine.IsActive);
+        Assert.False(gate.IsSet);
+        Assert.False(locks.Any);
+    }
+
+    [Fact]
+    public void Settings_SavedAndReturnedInStatus()
+    {
+        Call(new Request { Cmd = Cmd.Settings, Token = Token(), Settings = new SettingsDto { StartWithWindows = false, LogonLock = "Always", Tamper = false } });
+        var s = Call(new Request { Cmd = Cmd.Status }).Status.Settings;
+        Assert.False(s.StartWithWindows); Assert.Equal("Always", s.LogonLock); Assert.False(s.Tamper);
+    }
+
+    [Fact]
+    public void Uninstall_RequiresPassword_RestoresAndRaisesEvent()
+    {
+        var t = Token(); bool raised = false; h.UninstallApproved += () => raised = true;
+        Call(new Request { Cmd = Cmd.Activate, Token = t });
+        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.Uninstall, Password = "x" }).Error);
+        Assert.True(Call(new Request { Cmd = Cmd.Uninstall, Password = "pw" }).Ok);
+        Assert.True(raised); Assert.False(engine.IsActive); Assert.False(store.Current.Active);
+    }
+
+    [Fact]
+    public void Devices_ReturnsClassifiedList()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "A", Name = "Flash", Category = Category.UsbStorage });
+        dev.Devices.Add(new DeviceInfo { InstanceId = "K", Name = "Kbd", IsHid = true });
+        var r = Call(new Request { Cmd = Cmd.Devices, Token = Token() });
+        Assert.Equal(2, r.Devices.Length);
+        Assert.Equal("UsbStorage", r.Devices.Single(x => x.Id == "A").Category);
+        Assert.True(r.Devices.Single(x => x.Id == "K").IsHid);
+    }
+
+    [Fact]
+    public void UnknownCommand_Fails() { Assert.Equal(Err.Unknown, Call(new Request { Cmd = "nope" }).Error); }
+
+    [Fact]
+    public void Json_RoundTripsRequest()
+    {
+        var r = Json.Read<Request>(Json.Write(new Request { Cmd = Cmd.Apply, Categories = new[] { "CdDvd" }, Devices = new[] { @"USB\A&B" } }));
+        Assert.Equal(Cmd.Apply, r.Cmd); Assert.Equal(@"USB\A&B", r.Devices[0]);
+    }
+}
