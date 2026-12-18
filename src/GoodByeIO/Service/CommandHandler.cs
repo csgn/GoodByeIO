@@ -12,11 +12,12 @@ namespace GoodByeIO.Service
     {
         static readonly TimeSpan TokenLife = TimeSpan.FromMinutes(15);
         static readonly HashSet<string> TokenCommands = new HashSet<string> { Cmd.Devices, Cmd.Checks, Cmd.Log, Cmd.ClearLog,
-            Cmd.Activate, Cmd.Apply, Cmd.Settings, Cmd.Drives, Cmd.PrepareKey, Cmd.RemoveKey };
+            Cmd.Activate, Cmd.Apply, Cmd.Settings, Cmd.Drives, Cmd.PrepareKey, Cmd.RemoveKey,
+            Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole };
 
         readonly ShieldEngine _e; readonly PasswordGate _g; readonly ConfigStore _store; readonly IDeviceControl _dev;
         readonly Logger _log; readonly SessionLocks _locks; readonly IUsbKeyService _usb; readonly Func<DateTime> _clock;
-        readonly RoleStore _roles; readonly Func<int, string> _sid;
+        readonly RoleStore _roles; readonly Func<int, string> _sid; readonly IUserManager _users;
         readonly Dictionary<string, Tuple<int, DateTime>> _tokens = new Dictionary<string, Tuple<int, DateTime>>();
         readonly object _lock = new object();
 
@@ -25,15 +26,16 @@ namespace GoodByeIO.Service
         public string Version = "2.2.0";
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
-            SessionLocks locks, IUsbKeyService usb, RoleStore roles, Func<int, string> sessionSid, Func<DateTime> clock)
+            SessionLocks locks, IUsbKeyService usb, RoleStore roles, Func<int, string> sessionSid, IUserManager users, Func<DateTime> clock)
         {
-            _e = e; _g = g; _store = store; _dev = dev; _log = log; _locks = locks; _usb = usb; _roles = roles; _sid = sessionSid; _clock = clock;
+            _e = e; _g = g; _store = store; _dev = dev; _log = log; _locks = locks; _usb = usb; _roles = roles; _sid = sessionSid; _users = users; _clock = clock;
         }
 
         // Yazma/yonetim komutlari: yalnizca Admin.
         static readonly HashSet<string> AdminCommands = new HashSet<string> {
             Cmd.Activate, Cmd.Deactivate, Cmd.Apply, Cmd.Settings, Cmd.ClearLog, Cmd.PrepareKey, Cmd.RemoveKey,
-            Cmd.Uninstall, Cmd.ChangePassword, Cmd.RegenRecovery, Cmd.Recover };
+            Cmd.Uninstall, Cmd.ChangePassword, Cmd.RegenRecovery, Cmd.Recover,
+            Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole };
 
         Role RoleOf(int session) { return _roles.GetRole(_sid(session)); }
 
@@ -184,6 +186,35 @@ namespace GoodByeIO.Service
                     _store.Mutate(c => { c.UsbKeyDevice = null; c.UsbKeyHash = null; });
                     _log.Info("USB unlock key removed.");
                     return Response.Success();
+                case Cmd.Users:
+                {
+                    var list = _users.ListLocalUsers().Select(u => new UserDto { Name = u.Name, Sid = u.Sid, Disabled = u.Disabled, Managed = u.Managed, Role = _roles.GetRole(u.Sid).ToString() }).ToArray();
+                    return new Response { Ok = true, Users = list };
+                }
+                case Cmd.SetRole:
+                {
+                    Role role; if (!Enum.TryParse(r.RoleName ?? "", out role) || string.IsNullOrEmpty(r.Sid)) return Response.Fail(Err.Empty);
+                    if (string.Equals(r.Sid, _sid(session), StringComparison.OrdinalIgnoreCase) && role != Role.Admin) return Response.Fail(Err.Forbidden); // kendini admin'likten dusurme
+                    _roles.SetRole(r.Sid, role); _log.Info("Role set: " + r.Sid + " -> " + role);
+                    return Response.Success();
+                }
+                case Cmd.CreateUser:
+                {
+                    if (string.IsNullOrWhiteSpace(r.Name) || string.IsNullOrEmpty(r.NewPassword)) return Response.Fail(Err.Empty);
+                    Role role; if (!Enum.TryParse(r.RoleName ?? "Blocked", out role)) role = Role.Blocked;
+                    string sid;
+                    if (!_users.Create(r.Name, r.NewPassword, out sid)) return Response.Fail(Err.Internal);
+                    _roles.SetRole(sid, role);
+                    return new Response { Ok = true, Sid = sid };
+                }
+                case Cmd.DeleteUser:
+                {
+                    if (string.IsNullOrEmpty(r.Sid)) return Response.Fail(Err.Empty);
+                    if (!_users.IsManaged(r.Sid)) return Response.Fail(Err.Forbidden);
+                    if (!_users.Delete(r.Sid)) return Response.Fail(Err.Internal);
+                    _roles.Remove(r.Sid);
+                    return Response.Success();
+                }
             }
             return Response.Fail(Err.Unknown);
         }

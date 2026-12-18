@@ -38,7 +38,7 @@ namespace GoodByeIO.Service
             var usb = new UsbKeyManager(engine, _store, locks, pnp, _log);
             var roles = new RoleStore(reg);
             var handler = new CommandHandler(engine, gate, _store, pnp, _log, locks, usb, roles,
-                s => GoodByeIO.Native.Win32.SessionUserSid((uint)s), () => DateTime.Now);
+                s => GoodByeIO.Native.Win32.SessionUserSid((uint)s), new UserManager(reg, _log), () => DateTime.Now);
             usb.Verified = handler.OnUsbKeyVerified;
             handler.UninstallApproved += () => { _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); };
             handler.UsbUnlocked += () => { _relaxed = true; ServiceSecurity.Apply(false, _log); };

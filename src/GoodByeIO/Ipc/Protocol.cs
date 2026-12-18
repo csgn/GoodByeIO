@@ -11,7 +11,9 @@ namespace GoodByeIO.Ipc
             Recover = "recover", Devices = "devices", Checks = "checks", Log = "log", ClearLog = "clearlog",
             Activate = "activate", Deactivate = "deactivate", Apply = "apply", Settings = "settings",
             ChangePassword = "changepw", RegenRecovery = "regenrecovery", Drives = "drives",
-            PrepareKey = "preparekey", RemoveKey = "removekey", Uninstall = "uninstall";
+            PrepareKey = "preparekey", RemoveKey = "removekey", Uninstall = "uninstall",
+            Users = "users", CreateUser = "createuser", DeleteUser = "deleteuser", SetRole = "setrole",
+            StopService = "stopservice", Update = "update";
     }
 
     public static class Err
@@ -68,6 +70,15 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Message;
     }
 
+    [DataContract] public class UserDto
+    {
+        [DataMember] public string Name;
+        [DataMember] public string Sid;
+        [DataMember] public bool Disabled;
+        [DataMember] public bool Managed;
+        [DataMember] public string Role;
+    }
+
     [DataContract] public class DriveDto
     {
         [DataMember] public string Letter;
@@ -87,6 +98,9 @@ namespace GoodByeIO.Ipc
         [DataMember] public string[] Devices;
         [DataMember] public SettingsDto Settings;
         [DataMember] public string Drive;
+        [DataMember] public string Name;
+        [DataMember] public string RoleName;
+        [DataMember] public string Sid;
     }
 
     [DataContract] public class Response
@@ -103,6 +117,8 @@ namespace GoodByeIO.Ipc
         [DataMember] public CheckDto[] Checks;
         [DataMember] public LogDto[] Log;
         [DataMember] public DriveDto[] Drives;
+        [DataMember] public UserDto[] Users;
+        [DataMember] public string Sid;
 
         public static Response Fail(string err) { return new Response { Ok = false, Error = err }; }
         public static Response Success() { return new Response { Ok = true }; }

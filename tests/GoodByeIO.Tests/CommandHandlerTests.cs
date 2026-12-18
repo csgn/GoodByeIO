@@ -12,7 +12,7 @@ public class CommandHandlerTests
     Logger log = new Logger(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gbio-t", "h.log"));
     DateTime now = new DateTime(2026, 12, 18, 12, 0, 0);
     SessionLocks locks = new SessionLocks();
-    RoleStore roles;
+    RoleStore roles; FakeUserManager users = new FakeUserManager();
     ShieldEngine engine; PasswordGate gate; ConfigStore store; CommandHandler h;
     static string Sid(int session) { return "S-1-5-21-" + session; }
     List<string> steps = new List<string>();
@@ -23,7 +23,7 @@ public class CommandHandlerTests
         gate = new PasswordGate(reg, log, () => now);
         store = new ConfigStore(reg);
         roles = new RoleStore(reg);
-        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, roles, Sid, () => now);
+        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, roles, Sid, users, () => now);
     }
 
     Response Call(Request r, int session = 1) { return h.Handle(r, session, p => steps.Add(p.Progress)); }
@@ -309,6 +309,44 @@ public class CommandHandlerTests
         var t = Call(new Request { Cmd = Cmd.Auth, Password = "pw" }, 7).Token;
         Assert.True(Call(new Request { Cmd = Cmd.Activate, Token = t }, 7).Ok);
     }
+
+    [Fact]
+    public void CreateUser_CreatesAndAssignsRole_MarksManaged()
+    {
+        var t = Token(); roles.SetRole(Sid(1), Role.Admin);
+        var r = Call(new Request { Cmd = Cmd.CreateUser, Token = t, Name = "tech", NewPassword = "p1", RoleName = "Viewer" });
+        Assert.True(r.Ok);
+        Assert.Equal(Role.Viewer, roles.GetRole(r.Sid));
+        Assert.True(users.IsManaged(r.Sid));
+    }
+
+    [Fact]
+    public void DeleteUser_Managed_Deletes()
+    {
+        var t = Token(); roles.SetRole(Sid(1), Role.Admin);
+        var sid = Call(new Request { Cmd = Cmd.CreateUser, Token = t, Name = "tech", NewPassword = "p", RoleName = "Blocked" }).Sid;
+        Assert.True(Call(new Request { Cmd = Cmd.DeleteUser, Token = t, Sid = sid }).Ok);
+        Assert.Empty(users.Users);
+    }
+
+    [Fact]
+    public void DeleteUser_NotManaged_Refused()
+    {
+        var t = Token(); roles.SetRole(Sid(1), Role.Admin);
+        users.Users.Add(new GoodByeIO.Ipc.UserDto { Name = "owner", Sid = "S-REAL" }); // managed degil
+        Assert.Equal(Err.Forbidden, Call(new Request { Cmd = Cmd.DeleteUser, Token = t, Sid = "S-REAL" }).Error);
+        Assert.Single(users.Users);
+    }
+
+    [Fact]
+    public void Users_ListsWithRoles()
+    {
+        var t = Token(); roles.SetRole(Sid(1), Role.Admin);
+        users.Users.Add(new GoodByeIO.Ipc.UserDto { Name = "a", Sid = "S-A" });
+        roles.SetRole("S-A", Role.Viewer);
+        var r = Call(new Request { Cmd = Cmd.Users, Token = t });
+        Assert.Contains(r.Users, u => u.Sid == "S-A" && u.Role == "Viewer");
+    }
 }
 
 // Pasife gecerken izleyici (TamperWatcher) ile cakismayi onleyen sira: once Active=false, sonra Restore.
@@ -342,7 +380,7 @@ public class DeactivateOrderingTests
         var engine = new ShieldEngine(probe, new FakeServices(), new FakeDevices(), log);
         var gate = new PasswordGate(probe, log, () => System.DateTime.Now);
         var store = new ConfigStore(probe);
-        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), new RoleStore(inner), s => "S-1-5-21-" + s, () => System.DateTime.Now);
+        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), new RoleStore(inner), s => "S-1-5-21-" + s, new FakeUserManager(), () => System.DateTime.Now);
         var token = h.Handle(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }, 1, null).Token;
         h.Handle(new Request { Cmd = Cmd.Activate, Token = token }, 1, null);
         Assert.True(engine.IsActive);
