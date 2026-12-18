@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace GoodByeIO.UI
 {
-    public enum Glyph { Settings, Close, Back, ChevronDown, ChevronUp, Usb, Disc, Phone, Printer, Lock, Keyboard, Shield, Copy, Delete, Folder, Refresh, Info, Warning, Check, Globe, Key, Document, Power, User, Network, Bluetooth, Camera, Audio }
+    public enum Glyph { Settings, Close, Back, ChevronDown, ChevronUp, Usb, Disc, Phone, Printer, Lock, Keyboard, Shield, Copy, Delete, Folder, Refresh, Info, Warning, Check, Globe, Key, Document, Power, User, Network, Bluetooth, Camera, Audio, Screenshot }
 
     /// <summary>Kurumsal tema: lacivert baslik, acik yuzey, mavi vurgu; ikonlar Segoe Fluent/MDL2 veya cizim.</summary>
     public static class Theme
@@ -79,6 +79,7 @@ namespace GoodByeIO.UI
                 case Glyph.Bluetooth: return "\uE702";
                 case Glyph.Camera: return "\uE722";
                 case Glyph.Audio: return "\uE767";
+                case Glyph.Screenshot: return "\uE924";
                 default: return null;
             }
         }

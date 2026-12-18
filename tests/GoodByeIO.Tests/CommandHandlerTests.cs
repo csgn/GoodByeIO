@@ -23,7 +23,7 @@ public class CommandHandlerTests
         gate = new PasswordGate(reg, log, () => now);
         store = new ConfigStore(reg);
         roles = new RoleStore(reg);
-        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, roles, Sid, users, () => now);
+        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, roles, Sid, users, new ViolationFeed(() => now), () => now);
     }
 
     Response Call(Request r, int session = 1) { return h.Handle(r, session, p => steps.Add(p.Progress)); }
@@ -380,7 +380,7 @@ public class DeactivateOrderingTests
         var engine = new ShieldEngine(probe, new FakeServices(), new FakeDevices(), log);
         var gate = new PasswordGate(probe, log, () => System.DateTime.Now);
         var store = new ConfigStore(probe);
-        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), new RoleStore(inner), s => "S-1-5-21-" + s, new FakeUserManager(), () => System.DateTime.Now);
+        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), new RoleStore(inner), s => "S-1-5-21-" + s, new FakeUserManager(), new ViolationFeed(() => System.DateTime.Now), () => System.DateTime.Now);
         var token = h.Handle(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }, 1, null).Token;
         h.Handle(new Request { Cmd = Cmd.Activate, Token = token }, 1, null);
         Assert.True(engine.IsActive);

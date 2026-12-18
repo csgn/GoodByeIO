@@ -18,13 +18,13 @@ namespace GoodByeIO.Service
             @"SOFTWARE\Policies\Microsoft\Windows", @"SOFTWARE\GoodByeIO"
         };
 
-        readonly ShieldEngine _e; readonly ConfigStore _store; readonly Logger _log; readonly Func<bool> _paused; readonly Action _tick;
+        readonly ShieldEngine _e; readonly ConfigStore _store; readonly Logger _log; readonly Func<bool> _paused; readonly Action _tick; readonly Action<string> _violation;
         readonly ManualResetEvent _stopEv = new ManualResetEvent(false);
         Thread _t;
 
-        public TamperWatcher(ShieldEngine e, ConfigStore store, Logger log, Func<bool> paused, Action extraTick)
+        public TamperWatcher(ShieldEngine e, ConfigStore store, Logger log, Func<bool> paused, Action extraTick, Action<string> onViolation = null)
         {
-            _e = e; _store = store; _log = log; _paused = paused; _tick = extraTick;
+            _e = e; _store = store; _log = log; _paused = paused; _tick = extraTick; _violation = onViolation;
         }
 
         public void Start() { _t = new Thread(Run) { IsBackground = true, Name = "tamper" }; _t.Start(); }
@@ -71,11 +71,11 @@ namespace GoodByeIO.Service
             {
                 if (_paused()) return;
                 var cfg = _store.Current;
-                if (cfg.Tamper && _store.RepairIfTampered()) _log.Warn("Tamper detected: GoodByeIO settings were changed externally and have been restored.");
+                if (cfg.Tamper && _store.RepairIfTampered()) { _log.Warn("Tamper detected: GoodByeIO settings were changed externally and have been restored."); if (_violation != null) _violation("tamper"); }
                 if (cfg.Active)
                 {
                     int n = _e.Enforce(cfg.Profile, cfg.Tamper);
-                    if (n > 0) _log.Warn("Tamper protection restored " + n + " item(s).");
+                    if (n > 0) { _log.Warn("Tamper protection restored " + n + " item(s)."); if (_violation != null) _violation("device"); }
                 }
                 if (_tick != null) _tick();
             }

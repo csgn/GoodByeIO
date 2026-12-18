@@ -17,7 +17,7 @@ namespace GoodByeIO.Service
 
         readonly ShieldEngine _e; readonly PasswordGate _g; readonly ConfigStore _store; readonly IDeviceControl _dev;
         readonly Logger _log; readonly SessionLocks _locks; readonly IUsbKeyService _usb; readonly Func<DateTime> _clock;
-        readonly RoleStore _roles; readonly Func<int, string> _sid; readonly IUserManager _users;
+        readonly RoleStore _roles; readonly Func<int, string> _sid; readonly IUserManager _users; readonly ViolationFeed _feed;
         readonly Dictionary<string, Tuple<int, DateTime>> _tokens = new Dictionary<string, Tuple<int, DateTime>>();
         readonly object _lock = new object();
 
@@ -28,9 +28,9 @@ namespace GoodByeIO.Service
         public string Version = "3.0.0";
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
-            SessionLocks locks, IUsbKeyService usb, RoleStore roles, Func<int, string> sessionSid, IUserManager users, Func<DateTime> clock)
+            SessionLocks locks, IUsbKeyService usb, RoleStore roles, Func<int, string> sessionSid, IUserManager users, ViolationFeed feed, Func<DateTime> clock)
         {
-            _e = e; _g = g; _store = store; _dev = dev; _log = log; _locks = locks; _usb = usb; _roles = roles; _sid = sessionSid; _users = users; _clock = clock;
+            _e = e; _g = g; _store = store; _dev = dev; _log = log; _locks = locks; _usb = usb; _roles = roles; _sid = sessionSid; _users = users; _feed = feed; _clock = clock;
         }
 
         // Yazma/yonetim komutlari: yalnizca Admin.
@@ -275,7 +275,10 @@ namespace GoodByeIO.Service
                 UsbKeyConfigured = c.UsbKeyDevice != null && c.UsbKeyHash != null,
                 LockRemainingSec = (int)Math.Ceiling(_g.LockRemaining.TotalSeconds),
                 Version = Version,
-                Role = RoleOf(session).ToString()
+                Role = RoleOf(session).ToString(),
+                Monitoring = c.Active,
+                ViolationId = _feed != null ? _feed.Id : 0,
+                ViolationKind = _feed != null ? _feed.Kind : null
             };
         }
 

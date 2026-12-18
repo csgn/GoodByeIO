@@ -43,6 +43,9 @@ namespace GoodByeIO.Ipc
         [DataMember] public int LockRemainingSec;
         [DataMember] public string Version;
         [DataMember] public string Role;
+        [DataMember] public bool Monitoring;
+        [DataMember] public int ViolationId;
+        [DataMember] public string ViolationKind;
     }
 
     [DataContract] public class DeviceDto

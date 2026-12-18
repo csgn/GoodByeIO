@@ -17,6 +17,9 @@ namespace GoodByeIO.UI
         readonly SynchronizationContext _ui;
         bool _active, _serviceUp, _polling;
         string _role = "Admin";
+        KeyboardHook _ssHook;
+        int _lastViolation;
+        bool _monitorNotified;
 
         public TrayApp(EventWaitHandle showSignal, bool openNow)
         {
@@ -68,10 +71,34 @@ namespace GoodByeIO.UI
                 _serviceUp = r.Ok;
                 if (!r.Ok) { SetActive(false); return; }
                 SetActive(r.Status.Active);
+                UpdateScreenshotHook(r.Status);
+                Notify(r.Status);
                 if (r.Status.Role != _role) { _role = r.Status.Role ?? "Admin"; BuildMenu(); }
                 if (r.Status.SessionLocked && !_lock.IsOpen) { _flyout.HideFlyout(); _lock.Open(r.Status.Role); }
             }
             finally { _polling = false; }
+        }
+
+        void UpdateScreenshotHook(StatusDto st)
+        {
+            bool want = st.Active && st.Categories != null && Array.IndexOf(st.Categories, "Screenshot") >= 0;
+            if (want && _ssHook == null) { try { _ssHook = new KeyboardHook(true); } catch { } }
+            else if (!want && _ssHook != null) { _ssHook.Dispose(); _ssHook = null; }
+        }
+
+        void Notify(StatusDto st)
+        {
+            if (st.Monitoring && !_monitorNotified)
+            {
+                _monitorNotified = true; _lastViolation = st.ViolationId;
+                _icon.ShowBalloonTip(4000, Strings.T("app.name"), Strings.T("notify.monitoring"), ToolTipIcon.Info);
+            }
+            if (!st.Monitoring) _monitorNotified = false;
+            if (st.ViolationId > _lastViolation)
+            {
+                _lastViolation = st.ViolationId;
+                _icon.ShowBalloonTip(5000, Strings.T("app.name"), Strings.T("notify.violation"), ToolTipIcon.Warning);
+            }
         }
 
         void Toggle()

@@ -57,7 +57,7 @@ namespace GoodByeIO.UI
             switch (c)
             {
                 case Category.CdDvd: return Glyph.Disc; case Category.Phones: return Glyph.Phone; case Category.Printers: return Glyph.Printer;
-                case Category.Network: return Glyph.Network; case Category.Bluetooth: return Glyph.Bluetooth; case Category.Camera: return Glyph.Camera; case Category.Audio: return Glyph.Audio;
+                case Category.Network: return Glyph.Network; case Category.Bluetooth: return Glyph.Bluetooth; case Category.Camera: return Glyph.Camera; case Category.Audio: return Glyph.Audio; case Category.Screenshot: return Glyph.Screenshot;
                 default: return Glyph.Usb;
             }
         }

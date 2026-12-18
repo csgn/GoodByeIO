@@ -16,10 +16,11 @@ namespace GoodByeIO.UI
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
         [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
 
-        readonly Proc _proc; IntPtr _hook;
+        readonly Proc _proc; IntPtr _hook; readonly bool _screenshot;
 
-        public KeyboardHook()
+        public KeyboardHook(bool screenshot = false)
         {
+            _screenshot = screenshot;
             _proc = Callback;
             using (var m = Process.GetCurrentProcess().MainModule)
                 _hook = SetWindowsHookEx(13 /*WH_KEYBOARD_LL*/, _proc, GetModuleHandle(m.ModuleName), 0);
@@ -34,11 +35,17 @@ namespace GoodByeIO.UI
                 var k = (KBD)Marshal.PtrToStructure(l, typeof(KBD));
                 var key = (Keys)k.vk;
                 bool alt = (k.flags & 0x20) != 0, ctrl = Down(Keys.ControlKey), shift = Down(Keys.ShiftKey);
-                bool block =
-                    key == Keys.LWin || key == Keys.RWin || key == Keys.Apps ||
-                    (alt && (key == Keys.Tab || key == Keys.Escape || key == Keys.F4 || key == Keys.Space)) ||
-                    (ctrl && key == Keys.Escape) ||
-                    (ctrl && shift && key == Keys.Escape);   // Gorev Yoneticisi kisayolu
+                bool win = Down(Keys.LWin) || Down(Keys.RWin);
+                bool block;
+                if (_screenshot)
+                    block = key == Keys.PrintScreen || key == Keys.Snapshot ||   // PrtSc / Alt+PrtSc
+                            (win && shift && key == Keys.S);                      // Win+Shift+S (ekran alintisi)
+                else
+                    block =
+                        key == Keys.LWin || key == Keys.RWin || key == Keys.Apps ||
+                        (alt && (key == Keys.Tab || key == Keys.Escape || key == Keys.F4 || key == Keys.Space)) ||
+                        (ctrl && key == Keys.Escape) ||
+                        (ctrl && shift && key == Keys.Escape);   // Gorev Yoneticisi kisayolu
                 if (block) return (IntPtr)1;
             }
             return CallNextHookEx(_hook, code, w, l);

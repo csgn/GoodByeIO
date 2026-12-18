@@ -37,8 +37,9 @@ namespace GoodByeIO.Service
             _hardening = new HardeningPolicy(reg);
             var usb = new UsbKeyManager(engine, _store, locks, pnp, _log);
             var roles = new RoleStore(reg);
+            var feed = new ViolationFeed(() => DateTime.Now);
             var handler = new CommandHandler(engine, gate, _store, pnp, _log, locks, usb, roles,
-                s => GoodByeIO.Native.Win32.SessionUserSid((uint)s), new UserManager(reg, _log), () => DateTime.Now);
+                s => GoodByeIO.Native.Win32.SessionUserSid((uint)s), new UserManager(reg, _log), feed, () => DateTime.Now);
             usb.Verified = handler.OnUsbKeyVerified;
             handler.UninstallApproved += () => { _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); };
             handler.UsbUnlocked += () => { _relaxed = true; ServiceSecurity.Apply(false, _log); };
@@ -57,7 +58,8 @@ namespace GoodByeIO.Service
 
             _sessions = new SessionManager(_store, locks, _policy, _log, System.Reflection.Assembly.GetExecutingAssembly().Location);
             _watcher = new TamperWatcher(engine, _store, _log, () => usb.Busy || _uninstalling,
-                () => { usb.Tick(); if (_store.Current.Active && _store.Current.Tamper) { try { _hardening.Engage(); } catch { } } });
+                () => { usb.Tick(); if (_store.Current.Active && _store.Current.Tamper) { try { _hardening.Engage(); } catch { } } },
+                kind => feed.Report(kind));
             _pipe = new PipeServer(handler, _log);
             _pipe.Start();
 
