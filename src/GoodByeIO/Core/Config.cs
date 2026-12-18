@@ -15,8 +15,8 @@ namespace GoodByeIO.Core
         public string UsbKeyDevice;
         public string UsbKeyHash;
 
-        /// <summary>"Windows ile baslat" aciksa her oturum acilisinda kilit (koruma pasif olsa bile).</summary>
-        public bool LockRequired { get { return StartWithWindows; } }
+        /// <summary>Kilit yalnizca koruma aktifken gelir. "Windows ile baslat" sadece tepsiyi otomatik acar.</summary>
+        public bool LockRequired { get { return Active; } }
 
         public static Config Load(IRegistry r)
         {

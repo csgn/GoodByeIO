@@ -81,10 +81,11 @@ namespace GoodByeIO.Service
         public void OnServiceStart()
         {
             bool boot = Win32.GetTickCount64() < 5UL * 60 * 1000;
+            var cfg = _store.Current;
             foreach (var id in ActiveSessions())
             {
                 if (boot) OnLogon(id);
-                else if (_store.Current.StartWithWindows) Launch(id);
+                else if (cfg.Active || cfg.StartWithWindows) Launch(id);
             }
             SyncPolicy();
         }
@@ -93,7 +94,7 @@ namespace GoodByeIO.Service
         {
             var cfg = _store.Current;
             if (cfg.LockRequired) { _locks.Lock(session); _log.Info("Session " + session + " locked at logon."); }
-            if (cfg.StartWithWindows || _locks.IsLocked(session)) Launch(session);
+            if (cfg.Active || cfg.StartWithWindows || _locks.IsLocked(session)) Launch(session);
         }
 
         public void OnLogoff(int session)

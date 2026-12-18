@@ -51,11 +51,11 @@ public class ConfigTests
     }
 
     [Fact]
-    public void LockRequired_FollowsStartWithWindows_EvenWhenPassive()
+    public void LockRequired_IsTrueOnlyWhenActive()
     {
         var c = Config.Load(reg);
-        c.Active = false; c.StartWithWindows = true; Assert.True(c.LockRequired);
-        c.Active = true; c.StartWithWindows = false; Assert.False(c.LockRequired);
+        c.Active = false; c.StartWithWindows = true; Assert.False(c.LockRequired);
+        c.Active = true; c.StartWithWindows = false; Assert.True(c.LockRequired);
     }
 }
 
