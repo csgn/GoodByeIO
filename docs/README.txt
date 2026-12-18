@@ -1,4 +1,4 @@
-GoodByeIO 2.1.0
+GoodByeIO 2.2.0
 ===============
 
 EN — Blocks data ports (USB storage, CD/DVD, phones/cameras, printers) so data cannot be copied off

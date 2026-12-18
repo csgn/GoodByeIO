@@ -44,3 +44,12 @@
 24. Ayarlar → GoodByeIO'yu kaldır → parola → UAC → servis ve dosyalar silinir, tüm engeller geri alınır.
 
 Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana iletin.
+
+## v2.2 — ek testler
+25. Kiosk (koruma aktif + Windows ile başlat) iken Windows kilidini aç (Win+L → çöz): GoodByeIO kilidi yeniden gelmeli. Oturumu kapatıp tekrar gir: yine kilit.
+26. Kilit ekranında "Bilgisayarı kapat" ve "Yeniden başlat" düğmeleri çalışmalı (kullanıcı mahsur kalmamalı).
+27. Kilitliyken Ctrl+Shift+Esc → Görev Yöneticisi açılmamalı.
+28. Koruma AKTİF iken: Ayarlar > Hesaplar > Diğer kullanıcılar sayfası gizli olmalı; "Bu bilgisayara başka birini ekle" ve Microsoft hesabı ekleme engelli olmalı. Koruma KAPATILINCA bu kısıtlar kalkmalı (eski ayara dönmeli).
+29. Yeni bir Windows hesabı (komut satırından) açılırsa, o hesapla girişte de kiosk kilidi gelmeli (koruma makine geneli).
+30. Servis kurulu değilken programı aç: sarı uyarı kartı ("henüz kurulu değil, yönetici onayıyla kurun") görünmeli.
+31. Servisi (DACL korumalıyken) öldürmeye çalış: kısa sürede kendini yeniden başlatmalı (tekrarlı denemelerde de).

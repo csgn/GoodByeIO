@@ -33,11 +33,12 @@ namespace GoodByeIO.UI
             {
                 var k = (KBD)Marshal.PtrToStructure(l, typeof(KBD));
                 var key = (Keys)k.vk;
-                bool alt = (k.flags & 0x20) != 0, ctrl = Down(Keys.ControlKey);
+                bool alt = (k.flags & 0x20) != 0, ctrl = Down(Keys.ControlKey), shift = Down(Keys.ShiftKey);
                 bool block =
                     key == Keys.LWin || key == Keys.RWin || key == Keys.Apps ||
                     (alt && (key == Keys.Tab || key == Keys.Escape || key == Keys.F4 || key == Keys.Space)) ||
-                    (ctrl && key == Keys.Escape);
+                    (ctrl && key == Keys.Escape) ||
+                    (ctrl && shift && key == Keys.Escape);   // Gorev Yoneticisi kisayolu
                 if (block) return (IntPtr)1;
             }
             return CallNextHookEx(_hook, code, w, l);

@@ -13,7 +13,7 @@ namespace GoodByeIO.Service
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GoodByeIO", "goodbyeio.log"); }
         }
 
-        Logger _log; ConfigStore _store; SessionManager _sessions; TamperWatcher _watcher; PipeServer _pipe; LockPolicy _policy;
+        Logger _log; ConfigStore _store; SessionManager _sessions; TamperWatcher _watcher; PipeServer _pipe; LockPolicy _policy; HardeningPolicy _hardening;
         volatile bool _uninstalling, _relaxed;
 
         public GoodByeService()
@@ -34,15 +34,17 @@ namespace GoodByeIO.Service
             _store = new ConfigStore(reg);
             var locks = new SessionLocks();
             _policy = new LockPolicy(reg);
+            _hardening = new HardeningPolicy(reg);
             var usb = new UsbKeyManager(engine, _store, locks, pnp, _log);
             var handler = new CommandHandler(engine, gate, _store, pnp, _log, locks, usb, () => DateTime.Now);
             usb.Verified = handler.OnUsbKeyVerified;
             handler.UninstallApproved += () => { _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); };
             handler.UsbUnlocked += () => { _relaxed = true; ServiceSecurity.Apply(false, _log); };
-            _store.Changed += () => { if (!_uninstalling && !_relaxed) ServiceSecurity.Apply(_store.Current.Tamper, _log); };
+            _store.Changed += () => { if (!_uninstalling && !_relaxed) ServiceSecurity.Apply(_store.Current.Tamper, _log); ApplyHardening(); };
 
             _sessions = new SessionManager(_store, locks, _policy, _log, System.Reflection.Assembly.GetExecutingAssembly().Location);
-            _watcher = new TamperWatcher(engine, _store, _log, () => usb.Busy || _uninstalling, usb.Tick);
+            _watcher = new TamperWatcher(engine, _store, _log, () => usb.Busy || _uninstalling,
+                () => { usb.Tick(); if (_store.Current.Active && _store.Current.Tamper) { try { _hardening.Engage(); } catch { } } });
             _pipe = new PipeServer(handler, _log);
             _pipe.Start();
 
@@ -52,6 +54,7 @@ namespace GoodByeIO.Service
                 {
                     var cfg = _store.Current;
                     ServiceSecurity.Apply(cfg.Tamper, _log);
+                    ApplyHardening();
                     if (cfg.Active) { _log.Info("Protection is active; enforcing profile."); engine.Sync(cfg.Profile); }
                     _sessions.OnServiceStart();
                     _watcher.Start();
@@ -64,14 +67,30 @@ namespace GoodByeIO.Service
         {
             try
             {
-                if (d.Reason == SessionChangeReason.SessionLogon) _sessions.OnLogon(d.SessionId);
-                else if (d.Reason == SessionChangeReason.SessionLogoff) _sessions.OnLogoff(d.SessionId);
+                switch (d.Reason)
+                {
+                    case SessionChangeReason.SessionLogon:
+                    case SessionChangeReason.SessionUnlock:      // Windows kilidi acilinca kiosk modda tekrar kilitle
+                    case SessionChangeReason.ConsoleConnect:
+                    case SessionChangeReason.RemoteConnect:
+                        _sessions.OnLogon(d.SessionId); break;
+                    case SessionChangeReason.SessionLogoff:
+                    case SessionChangeReason.ConsoleDisconnect:
+                    case SessionChangeReason.RemoteDisconnect:
+                        _sessions.OnLogoff(d.SessionId); break;
+                }
             }
             catch (Exception ex) { _log.Error("Session change failed: " + ex.Message); }
         }
 
         protected override void OnStop() { Shutdown(); }
         protected override void OnShutdown() { Shutdown(); }
+
+        void ApplyHardening()
+        {
+            try { if (_store.Current.Active) _hardening.Engage(); else _hardening.Release(); }
+            catch (Exception ex) { _log.Error("Hardening policy update failed: " + ex.Message); }
+        }
 
         void Shutdown()
         {
@@ -81,6 +100,7 @@ namespace GoodByeIO.Service
                 if (_watcher != null) _watcher.Stop();
                 if (_pipe != null) _pipe.Stop();
                 if (_policy != null) _policy.Release();
+                if (_hardening != null && (_uninstalling || _relaxed)) _hardening.Release();
                 if (_log != null) _log.Info("GoodByeIO service stopped.");
             }
             catch { }

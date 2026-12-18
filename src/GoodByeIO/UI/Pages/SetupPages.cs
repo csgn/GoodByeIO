@@ -42,6 +42,10 @@ namespace GoodByeIO.UI
         {
             AddHero(Glyph.Shield, Theme.Accent);
             AddText(Strings.T("setup.install.title"), 15f, true);
+            var warn = Add(new Card { Height = 60, Fill = Color.FromArgb(254, 249, 231), Stroke = Color.FromArgb(234, 179, 8) }, 14);
+            var wb = new IconBadge { Glyph = Glyph.Warning, Size = new Size(30, 30), Location = new Point(12, 15), Fill = Color.Transparent, GlyphColor = Theme.Warning };
+            var wt = new TextLabel(Strings.T("setup.install.warn"), 9f, false, Color.FromArgb(146, 64, 14)) { Location = new Point(50, 10) }; wt.Fit(warn.Width - 60);
+            warn.Controls.Add(wb); warn.Controls.Add(wt);
             AddText(Strings.T("setup.install.text"), 10f, false, Theme.Muted, 24);
             var err = AddError();
             var spin = new Spinner { Size = new Size(24, 24), Visible = false };

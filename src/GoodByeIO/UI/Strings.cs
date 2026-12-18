@@ -162,6 +162,9 @@ namespace GoodByeIO.UI
             { "lock.unlock", "Unlock" },
             { "lock.user", "Signed in as {0}" },
             { "lock.usbhint", "Lost both? Plug in your GoodByeIO USB key." },
+            { "lock.shutdown", "Shut down" },
+            { "lock.restart", "Restart" },
+            { "setup.install.warn", "GoodByeIO is not installed on this PC yet. Install it with administrator approval to start protecting the device." },
             { "common.saved", "Saved" },
         };
 
@@ -318,6 +321,9 @@ namespace GoodByeIO.UI
             { "lock.unlock", "Kilidi aç" },
             { "lock.user", "{0} olarak oturum açıldı" },
             { "lock.usbhint", "İkisini de mi kaybettiniz? GoodByeIO USB anahtarınızı takın." },
+            { "lock.shutdown", "Bilgisayarı kapat" },
+            { "lock.restart", "Yeniden başlat" },
+            { "setup.install.warn", "GoodByeIO bu bilgisayarda henüz kurulu değil. Korumayı başlatmak için yönetici onayıyla kurun." },
             { "common.saved", "Kaydedildi" },
         };
 

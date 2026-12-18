@@ -47,7 +47,7 @@ namespace GoodByeIO.Service
                 if (rc != 0) return rc;
             }
             Sc("description " + ServiceSecurity.ServiceName + " \"Blocks USB storage, CD/DVD, phones and printers to prevent data leaks.\"");
-            Sc("failure " + ServiceSecurity.ServiceName + " reset= 86400 actions= restart/2000/restart/2000/restart/2000");
+            Sc("failure " + ServiceSecurity.ServiceName + " reset= 10 actions= restart/2000/restart/2000/restart/2000");
             Sc("failureflag " + ServiceSecurity.ServiceName + " 1");
             Sc("start " + ServiceSecurity.ServiceName);
             for (int i = 0; i < 20 && !IsRunning(); i++) Thread.Sleep(500);

@@ -35,7 +35,7 @@ namespace GoodByeIO.Service
         {
             new Thread(() =>
             {
-                bool logged = false;
+                bool logged = false; int n = 0;
                 while (!_stopping && _locks.IsLocked(session))
                 {
                     try
@@ -46,6 +46,8 @@ namespace GoodByeIO.Service
                                 p.Kill();
                                 if (!logged) { _log.Info("Explorer closed in locked session " + session + "."); logged = true; }
                             }
+                        // Tepsi (kilit ekrani) olusmadiysa yeniden dene; aksi halde kara ekranda kalinir.
+                        if (++n % 6 == 0) { bool hasTray; lock (_lock) hasTray = _procs.ContainsKey(session); if (!hasTray) Launch(session); }
                     }
                     catch (Exception ex) { _log.Warn("Explorer guard: " + ex.Message); }
                     Thread.Sleep(500);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Diagnostics;
 using System.Windows.Forms;
 using GoodByeIO.Ipc;
 
@@ -112,14 +113,25 @@ namespace GoodByeIO.UI
             _recoverPanel.Controls.AddRange(new Control[] { rt, _key, _new1, _new2, reset, back });
 
             _err = new Label { Bounds = new Rectangle(x, y + 490, W, 24), ForeColor = Color.FromArgb(252, 165, 165), BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleCenter, Font = Theme.Ui(9.5f) };
-            var hint = Center(Strings.T("lock.usbhint"), 9f, false, Color.FromArgb(100, 116, 139), Height - 60, 22);
-            Controls.AddRange(new Control[] { _unlockPanel, _recoverPanel, _err, hint });
+            var hint = Center(Strings.T("lock.usbhint"), 9f, false, Color.FromArgb(100, 116, 139), Height - 96, 22);
+            // Kullanici kilitte mahsur kalmasin: kapat / yeniden baslat.
+            var shut = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.shutdown"), Icon = Glyph.Power, Bounds = new Rectangle(Width / 2 - 230, Height - 64, 220, 40) };
+            var restart = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.restart"), Icon = Glyph.Refresh, Bounds = new Rectangle(Width / 2 + 10, Height - 64, 220, 40) };
+            shut.Click += (s, e) => Power("/s");
+            restart.Click += (s, e) => Power("/r");
+            Controls.AddRange(new Control[] { _unlockPanel, _recoverPanel, _err, hint, shut, restart });
 
             unlock.Click += (s, e) => Unlock();
             _pw.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Unlock(); } };
             forgot.Click += (s, e) => { _unlockPanel.Visible = false; _recoverPanel.Visible = true; _err.Text = ""; _key.Box.Focus(); };
             back.Click += (s, e) => { _recoverPanel.Visible = false; _unlockPanel.Visible = true; _err.Text = ""; _pw.Box.Focus(); };
             reset.Click += (s, e) => Recover();
+        }
+
+        void Power(string flag)
+        {
+            try { Process.Start(new ProcessStartInfo("shutdown.exe", flag + " /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
+            catch (Exception ex) { _err.Text = ex.Message; }
         }
 
         Label Center(string text, float size, bool bold, Color color, int top, int height)
