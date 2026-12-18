@@ -84,11 +84,13 @@ A running GoodByeIO also notices the drive and offers to load the settings.
 
 <img src="docs/images/update.png" width="300" align="right" alt="Offline software update page">
 
-No internet connection is needed.
+**Online.** Open **Settings → Software update**. GoodByeIO checks this repository's releases, and **Download and update** installs the newest one after you enter your password. The download is checked against the SHA-256 that GitHub publishes. GoodByeIO contacts GitHub only while this page is open.
+
+**Offline.**
 
 1. Download the new `GoodByeIO-x.y.z.zip` from the [releases page](../../releases).
 2. Open **Settings → Software update**.
-3. Choose the zip, or drag it onto the page, then press **Update**.
+3. Under **From a file**, choose the zip, or drag it onto the page, then press **Update**.
 
 Settings are kept. If the new version does not start, the previous one is restored.
 

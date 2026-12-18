@@ -107,3 +107,9 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 
 - [ ] "Giriş yapamaz" hesabında parola yazısı yok; "Oturumu kapat" Windows giriş ekranına döner.
 - [ ] Kısıtlı hesabın bilgi ekranında "Oturumu kapat" çalışır ve tekrar girişte ekran yine gelir.
+
+## v4.3
+
+- [ ] Güncelleme sayfası açılınca "En güncel sürümü kullanıyorsunuz" (ya da yeni sürüm) yazar.
+- [ ] Ağ bağlantısı kesikken yalnızca "İnternet bağlantınız yok" yazar; zip ile güncelleme çalışır.
+- [ ] Eski sürüm kuruluyken "İndir ve güncelle" parolayı sorar, günceller, ayarlar kalır.

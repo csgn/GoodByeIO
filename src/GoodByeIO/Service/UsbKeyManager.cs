@@ -29,8 +29,6 @@ namespace GoodByeIO.Service
 
         public bool Busy { get { return _busy; } }
 
-        static string Esc(string s) { return s.Replace("\\", "\\\\").Replace("'", "\\'"); }
-
         public IReadOnlyList<DriveDto> ListDrives()
         {
             var res = new List<DriveDto>();
@@ -44,11 +42,12 @@ namespace GoodByeIO.Service
                         if (!UsbDisk.IsUsb(d["InterfaceType"] as string, pnpId, up)) continue;
                         var parent = up ?? pnpId;
                         var size = d["Size"] == null ? "" : (Convert.ToDouble(d["Size"]) / 1e9).ToString("0.#") + " GB";
-                        using (var parts = new ManagementObjectSearcher("ASSOCIATORS OF {Win32_DiskDrive.DeviceID='" + Esc((string)d["DeviceID"]) + "'} WHERE AssocClass=Win32_DiskDriveToDiskPartition"))
-                            foreach (ManagementObject p in parts.Get())
-                                using (var lds = new ManagementObjectSearcher("ASSOCIATORS OF {Win32_DiskPartition.DeviceID='" + Esc((string)p["DeviceID"]) + "'} WHERE AssocClass=Win32_LogicalDiskToPartition"))
-                                    foreach (ManagementObject ld in lds.Get())
-                                        res.Add(new DriveDto { Letter = (string)ld["DeviceID"], Label = ld["VolumeName"] as string ?? "", DeviceId = parent, Size = size });
+                        try
+                        {
+                            foreach (var ld in DriveQuery.LogicalDisks((string)d["DeviceID"]))
+                                res.Add(new DriveDto { Letter = ld.Key, Label = ld.Value, DeviceId = parent, Size = size });
+                        }
+                        catch (Exception ex) { _log.Error("USB drive query failed (" + d["DeviceID"] + "): " + ex.Message); } // diger diskler listelenmeye devam eder
                     }
             }
             catch (Exception ex) { _log.Error("USB drive list failed: " + ex.Message); }

@@ -200,12 +200,7 @@ namespace GoodByeIO.Service
             try
             {
                 if (!Directory.Exists(path)) return !add;
-                var dir = new DirectoryInfo(path);
-                var sec = dir.GetAccessControl(AccessControlSections.Access);
-                var rule = new FileSystemAccessRule(new SecurityIdentifier(sid), DenyRights,
-                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny);
-                if (add) sec.AddAccessRule(rule); else sec.RemoveAccessRule(rule);
-                dir.SetAccessControl(sec);
+                DenyAcl.Edit(path, new SecurityIdentifier(sid), DenyRights, add);
                 _log.Info((add ? "Access denied: " : "Access restored: ") + path + " (" + sid + ")");
                 return true;
             }

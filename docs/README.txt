@@ -1,5 +1,15 @@
-GoodByeIO 4.2.2
+GoodByeIO 4.3.1
 ===============
+
+v4.3.1
+  - USB bellekler artık listeleniyor (sürücü sorgusu her zaman hata veriyordu).
+  - Koruma kapanınca yazıcı, ses ve Bluetooth hizmetleri yeniden başlatmaya gerek kalmadan açılıyor.
+  - İzin sırası bozuk klasörlerde engel artık eklenip kaldırılabiliyor.
+
+v4.3
+  - İnternetten güncelleme: Ayarlar > Yazılım güncelleme sayfası GitHub'daki sürümleri denetler;
+    "İndir ve güncelle" ile parolanızı girerek kurarsınız. İnternet yoksa yalnızca bunu söyler.
+  - Online update: the Software update page checks GitHub releases; "Download and update" installs it.
 
 v4.2.2
   - Kullanıcılar sayfasında kendi yönetici hesabınız en üstte ve ayarsız görünür. Başka bir hesabı
