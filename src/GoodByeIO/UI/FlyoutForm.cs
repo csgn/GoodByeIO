@@ -39,6 +39,7 @@ namespace GoodByeIO.UI
         public readonly TrayApp App;
         Page _page;
         public bool ProtectionActive;
+        public bool ViewerMode;
 
         public FlyoutForm(TrayApp app)
         {
@@ -150,10 +151,12 @@ namespace GoodByeIO.UI
             _back.Visible = sub;
             _titleText.Left = sub ? 48 : 44;
             _titleText.Text = _page != null ? _page.Title : "GoodByeIO";
-            _settings.Visible = _page != null && _page.Authenticated && !(_page is SettingsPage) && !sub;
+            _settings.Visible = _page != null && _page.Authenticated && !(_page is SettingsPage) && !sub && !ViewerMode;
             _back.Enabled = _settings.Enabled = !Overlay.Visible;
             _title.Invalidate();
         }
+
+        public void SetViewer(bool v) { if (ViewerMode == v) return; ViewerMode = v; UpdateChrome(); }
 
         /// <summary>Belirtec suresi dolduysa parola sayfasina doner.</summary>
         public bool HandleAuthError(Ipc.Response r)

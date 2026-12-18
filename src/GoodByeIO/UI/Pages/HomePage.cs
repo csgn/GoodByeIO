@@ -132,6 +132,9 @@ namespace GoodByeIO.UI
         readonly Dictionary<Category, GroupCard> _cards = new Dictionary<Category, GroupCard>();
         StatusDto _status;
         DeviceDto[] _devices = new DeviceDto[0];
+        readonly Panel _banner = new Panel { Dock = DockStyle.Top, Height = 0, BackColor = Color.FromArgb(254, 249, 231), Visible = false };
+        readonly Label _bannerText = new Label();
+        bool Viewer { get { return _status != null && _status.Role != null && _status.Role != "Admin"; } }
         SortedSet<Category> _savedCats = new SortedSet<Category>(), _stagedCats = new SortedSet<Category>();
         HashSet<string> _savedDevs = new HashSet<string>(StringComparer.OrdinalIgnoreCase), _stagedDevs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         bool _loaded;
@@ -165,7 +168,10 @@ namespace GoodByeIO.UI
             }
             _list.Controls.Add(ProtectedCard(cardW));
 
-            Controls.Add(_list); Controls.Add(_top); Controls.Add(_pending);
+            _bannerText.Dock = DockStyle.Fill; _bannerText.TextAlign = ContentAlignment.MiddleCenter; _bannerText.Font = Theme.Ui(9f, true);
+            _bannerText.ForeColor = Color.FromArgb(146, 64, 14); _bannerText.Text = Strings.T("role.readonly.banner");
+            _banner.Controls.Add(_bannerText);
+            Controls.Add(_list); Controls.Add(_banner); Controls.Add(_top); Controls.Add(_pending);
             _list.BringToFront();
         }
 
@@ -193,7 +199,11 @@ namespace GoodByeIO.UI
             var devs = new HashSet<string>(_status.Devices ?? new string[0], StringComparer.OrdinalIgnoreCase);
             if (!_loaded || !HasPending()) { _stagedCats = new SortedSet<Category>(cats); _stagedDevs = new HashSet<string>(devs, StringComparer.OrdinalIgnoreCase); }
             _savedCats = cats; _savedDevs = devs; _loaded = true;
-            Shell.ProtectionActive = _status.Active; Shell.App.SetActive(_status.Active); Shell.UpdateChrome();
+            Shell.ProtectionActive = _status.Active; Shell.App.SetActive(_status.Active);
+            Shell.SetViewer(Viewer);
+            _banner.Visible = Viewer; _banner.Height = Viewer ? 34 : 0;
+            _hero.Enabled = !Viewer; _list.Enabled = !Viewer;
+            Shell.UpdateChrome();
             ReloadDevices();
         }
 
@@ -259,7 +269,7 @@ namespace GoodByeIO.UI
 
         async void ToggleProtection()
         {
-            if (_status == null || Shell.Overlay.Visible) return;
+            if (_status == null || Shell.Overlay.Visible || Viewer) return;
             if (_status.Active)
             {
                 string pw = null;

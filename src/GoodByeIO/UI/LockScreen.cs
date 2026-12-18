@@ -14,16 +14,17 @@ namespace GoodByeIO.UI
         readonly List<LockForm> _forms = new List<LockForm>();
         readonly Timer _poll = new Timer { Interval = 1500 };
         KeyboardHook _hook;
+        string _role = "Admin";
         public bool IsOpen { get; private set; }
         public event Action Closed;
 
-        public void Open()
+        public void Open(string role = "Admin")
         {
             if (IsOpen) return;
-            IsOpen = true;
+            IsOpen = true; _role = role ?? "Admin";
             foreach (var s in Screen.AllScreens)
             {
-                var f = new LockForm(s, s.Primary, this);
+                var f = new LockForm(s, s.Primary, this, _role);
                 _forms.Add(f); f.Show();
             }
             try { _hook = new KeyboardHook(); } catch { }
@@ -66,9 +67,10 @@ namespace GoodByeIO.UI
         Label _err;
         Panel _unlockPanel, _recoverPanel;
 
-        public LockForm(Screen screen, bool main, LockScreen owner)
+        readonly string _role;
+        public LockForm(Screen screen, bool main, LockScreen owner, string role)
         {
-            IsMain = main; _owner = owner;
+            IsMain = main; _owner = owner; _role = role ?? "Admin";
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             Bounds = screen.Bounds; BackColor = Theme.Header; KeyPreview = true; Font = Theme.Ui(10f);
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
@@ -124,6 +126,13 @@ namespace GoodByeIO.UI
             unlock.Click += (s, e) => Unlock();
             _pw.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Unlock(); } };
             forgot.Click += (s, e) => { _unlockPanel.Visible = false; _recoverPanel.Visible = true; _err.Text = ""; _key.Box.Focus(); };
+            if (_role == "Viewer") forgot.Visible = false;
+            if (_role == "Blocked")
+            {
+                _pw.Visible = false; unlock.Visible = false; forgot.Visible = false;
+                var managed = new TextLabel(Strings.T("lock.managed"), 11f, false, Color.FromArgb(203, 213, 225)) { TextAlign = ContentAlignment.MiddleCenter, Location = new Point(0, 44) };
+                managed.Fit(W); _unlockPanel.Controls.Add(managed);
+            }
             back.Click += (s, e) => { _recoverPanel.Visible = false; _unlockPanel.Visible = true; _err.Text = ""; _pw.Box.Focus(); };
             reset.Click += (s, e) => Recover();
         }

@@ -42,6 +42,11 @@ namespace GoodByeIO.Service
             usb.Verified = handler.OnUsbKeyVerified;
             handler.UninstallApproved += () => { _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); };
             handler.UsbUnlocked += () => { _relaxed = true; ServiceSecurity.Apply(false, _log); };
+            handler.StopRequested += () =>
+            {
+                _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); _hardening.Release();
+                new Thread(() => { Thread.Sleep(600); try { using (var sc = new System.ServiceProcess.ServiceController(ServiceSecurity.ServiceName)) sc.Stop(); } catch (Exception ex) { _log.Error("Self stop failed: " + ex.Message); } }) { IsBackground = true }.Start();
+            };
             _store.Changed += () => { if (!_uninstalling && !_relaxed) ServiceSecurity.Apply(_store.Current.Tamper, _log); ApplyHardening(); };
 
             _sessions = new SessionManager(_store, locks, _policy, _log, System.Reflection.Assembly.GetExecutingAssembly().Location);

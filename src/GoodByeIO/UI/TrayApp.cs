@@ -16,6 +16,7 @@ namespace GoodByeIO.UI
         readonly System.Windows.Forms.Timer _poll = new System.Windows.Forms.Timer { Interval = 3000 };
         readonly SynchronizationContext _ui;
         bool _active, _serviceUp, _polling;
+        string _role = "Admin";
 
         public TrayApp(EventWaitHandle showSignal, bool openNow)
         {
@@ -37,8 +38,11 @@ namespace GoodByeIO.UI
         {
             var m = new ContextMenuStrip { Font = Theme.Ui(9.5f), ShowImageMargin = false };
             m.Items.Add(Strings.T("app.open"), null, (s, e) => Open());
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Strings.T("app.exit"), null, (s, e) => Exit());
+            if (_role == "Admin")
+            {
+                m.Items.Add(new ToolStripSeparator());
+                m.Items.Add(Strings.T("app.exit"), null, (s, e) => Exit());
+            }
             var old = _icon.ContextMenuStrip; _icon.ContextMenuStrip = m; if (old != null) old.Dispose();
             UpdateTooltip();
         }
@@ -64,7 +68,8 @@ namespace GoodByeIO.UI
                 _serviceUp = r.Ok;
                 if (!r.Ok) { SetActive(false); return; }
                 SetActive(r.Status.Active);
-                if (r.Status.SessionLocked && !_lock.IsOpen) { _flyout.HideFlyout(); _lock.Open(); }
+                if (r.Status.Role != _role) { _role = r.Status.Role ?? "Admin"; BuildMenu(); }
+                if (r.Status.SessionLocked && !_lock.IsOpen) { _flyout.HideFlyout(); _lock.Open(r.Status.Role); }
             }
             finally { _polling = false; }
         }
@@ -84,11 +89,11 @@ namespace GoodByeIO.UI
 
         void Exit()
         {
-            if (_lock.IsOpen) return;
+            if (_lock.IsOpen || _role != "Admin") return;
             var st = _serviceUp ? Svc.Status() : null;
             if (st != null && st.PasswordSet)
             {
-                var r = PasswordPrompt.Ask(_flyout, "pw.exit", p => Svc.Call(new Request { Cmd = Cmd.Verify, Password = p }));
+                var r = PasswordPrompt.Ask(_flyout, "pw.exit.warn", p => Svc.Call(new Request { Cmd = Cmd.StopService, Password = p }, 15000));
                 if (r == null) return;
             }
             ExitNow();

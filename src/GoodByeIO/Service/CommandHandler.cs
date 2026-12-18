@@ -23,6 +23,7 @@ namespace GoodByeIO.Service
 
         public event Action UninstallApproved;
         public event Action UsbUnlocked;
+        public event Action StopRequested;
         public string Version = "2.2.0";
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
@@ -112,6 +113,17 @@ namespace GoodByeIO.Service
                     step("step.done");
                     _log.Info("Protection deactivated.");
                     return Result(res);
+                }
+                case Cmd.StopService:
+                {
+                    if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
+                    _store.Mutate(c => c.Active = false);
+                    _e.Restore();
+                    _locks.UnlockAll();
+                    _log.Warn("Admin requested service stop.");
+                    var hs = StopRequested; if (hs != null) hs();
+                    return Response.Success();
                 }
                 case Cmd.Uninstall:
                 {
