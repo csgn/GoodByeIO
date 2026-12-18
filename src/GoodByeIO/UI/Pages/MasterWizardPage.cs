@@ -132,7 +132,7 @@ namespace GoodByeIO.UI
                 + Strings.T("pick.Folders") + nl + list(p.Folders, InfoText.FolderName, Strings.T("info.all")) + nl + nl
                 + Strings.T("info.blocked") + nl + list(p.Categories, c => Strings.T("cat." + c), Strings.T("info.none")) + nl + nl
                 + Strings.T("pick.Drives") + nl + list(p.Drives, d => d + ":", Strings.T("info.none")) + nl + nl
-                + Strings.T("home.shell") + ": " + Strings.T(p.AllowShell ? "home.device.allowed" : "home.device.blocked");
+                + Strings.T("info.shell.name") + ": " + Strings.T(p.AllowShell ? "home.device.allowed" : "home.device.blocked");
         }
 
         void Create()

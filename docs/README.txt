@@ -1,5 +1,8 @@
-GoodByeIO 4.7.0
+GoodByeIO 4.7.1
 ===============
+
+v4.7.1
+  - "Komut satırını engelle" anahtarı diğerleriyle aynı yönde: açık = engelli. Kayıtlı ayarlar değişmez.
 
 v4.7
   - Anahtar/Master USB takılınca: "takılı kaldığı sürece durdur" (çıkarınca koruma geri gelir ve uyarır),

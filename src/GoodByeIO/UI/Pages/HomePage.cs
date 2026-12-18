@@ -192,7 +192,7 @@ namespace GoodByeIO.UI
             _appsSub = PickRow(cardW, Glyph.Document, "pick.Apps", PickKind.Apps);
             _foldersSub = PickRow(cardW, Glyph.Folder, "pick.Folders", PickKind.Folders);
             _drivesSub = PickRow(cardW, Glyph.Disc, "pick.Drives", PickKind.Drives);
-            _shell.CheckedChanged += (s, e) => { if (_binding) return; _staged.AllowShell = _shell.Checked; BeginInvoke((Action)Bind); };
+            _shell.CheckedChanged += (s, e) => { if (_binding) return; _staged.AllowShell = !_shell.Checked; BeginInvoke((Action)Bind); };
             var shellRow = new SettingRow(Glyph.Key, Strings.T("home.shell"), Strings.T("home.shell.sub"), _shell, cardW) { Margin = new Padding(0, 0, 0, 14) };
             _list.Controls.Add(shellRow);
             _list.Controls.Add(new TextLabel(Strings.T("home.groups"), 10.5f, true) { Size = new Size(cardW, 24), Margin = new Padding(0, 0, 0, 6) });
@@ -290,7 +290,7 @@ namespace GoodByeIO.UI
             _appsSub.Text = _staged.Apps.Count == 0 ? Strings.T("info.all") : Strings.T("home.selected", _staged.Apps.Count);
             _foldersSub.Text = _staged.Folders.Count == 0 ? Strings.T("info.all") : string.Join(", ", _staged.Folders.Select(InfoText.FolderName));
             _drivesSub.Text = _staged.Drives.Count == 0 ? Strings.T("info.none") : string.Join(", ", _staged.Drives.Select(d => d + ":"));
-            _shell.SetChecked(_staged.AllowShell, false);
+            _shell.SetChecked(!_staged.AllowShell, false); // acik = engelli, cihaz gruplari gibi
             _list.ResumeLayout();
             int n = _staged.Changes(_saved);
             _pending.Visible = n > 0;

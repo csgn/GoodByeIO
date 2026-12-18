@@ -21,7 +21,7 @@ GoodByeIO is a small Windows 10/11 tool for shared computers and for PCs going t
 | **Programs** | Only the programs you check can run. |
 | **Folders** | Only the folders you check can be opened, for example just the Desktop. |
 | **Disks** | Hide disks. On the Windows disk, browsing is blocked while programs keep working. |
-| **System tools** | Command Prompt, PowerShell, Registry Editor, Task Manager and script hosts are off by default. |
+| **System tools** | Command Prompt, PowerShell, Registry Editor, Task Manager and script hosts are blocked by default (**Block command line tools** is on). |
 
 Keyboards and mice are never blocked.
 
