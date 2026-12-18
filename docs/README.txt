@@ -1,5 +1,11 @@
-GoodByeIO 4.8.1
+GoodByeIO 4.8.2
 ===============
+
+v4.8.2
+  - Klasör anahtarını kapatıp açmak artık değişiklik sayılmaz.
+  - Kaydırma yumuşak; kaydırma çubuğu sürüklenirken içerik anında hareket eder.
+  - Listelerin sonunda boşluk bırakılır, son kart kesilmez.
+  - Kullanıcı sözleşmesi Hakkında sayfasında da okunabilir.
 
 v4.8.1
   - Kaldırdıktan sonra yeniden kurulum, başka bir hesapta açık kalan tepsi yüzünden başarısız olmaz.

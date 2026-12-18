@@ -11,7 +11,7 @@ using GoodByeIO.Ipc;
 namespace GoodByeIO.UI
 {
     /// <summary>The restricted user's "what is open, what is blocked" view (shared by the tray window and the sign-in screen).</summary>
-    public class InfoView : FlowLayoutPanel
+    public class InfoView : SmoothFlowPanel
     {
         readonly int _w;
 

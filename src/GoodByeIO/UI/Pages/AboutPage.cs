@@ -21,7 +21,9 @@ namespace GoodByeIO.UI
             var card = Add(new Card { Fill = Color.FromArgb(248, 250, 252) });
             var lic = new TextLabel(Strings.T("about.license.body"), 9f, false, Theme.Text) { Location = new Point(12, 10) };
             lic.Fit(ContentWidth - 24); card.Height = lic.Height + 20; card.Controls.Add(lic);
-            Y += 0;
+
+            AddText(Strings.T("eula.title").ToUpperInvariant(), 8.5f, true, Theme.Muted, 6);
+            Add(AgreementView.Text(180), 16);
 
             AddText(Strings.T("about.components").ToUpperInvariant(), 8.5f, true, Theme.Muted, 6);
             AddText(Strings.T("about.components.body"), 9f, false, Theme.Text, 16);

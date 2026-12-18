@@ -73,12 +73,23 @@ namespace GoodByeIO.UI
         public event Action Cancelled;
         int _scroll, _hot = -1;
         bool _dragging; int _dragFrom, _dragScroll;
+        readonly Timer _glide = new Timer { Interval = 15 };
+        int _glideTo;
 
         public PickList()
         {
             SetStyle(ControlStyles.Selectable, true);
             TabStop = true; Cursor = Cursors.Hand;
+            _glide.Tick += (s, e) =>
+            {
+                int left = Math.Min(Max, _glideTo) - _scroll;
+                if (left == 0) { _glide.Stop(); return; }
+                _scroll += Math.Sign(left) * Math.Max(1, Math.Abs(left) / 3);
+                Invalidate();
+            };
         }
+
+        protected override void Dispose(bool disposing) { if (disposing) _glide.Dispose(); base.Dispose(disposing); }
 
         int Max { get { return Math.Max(0, _items.Count * RowH - Height); } }
 
@@ -109,8 +120,9 @@ namespace GoodByeIO.UI
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            _scroll = Math.Max(0, Math.Min(Max, _scroll - e.Delta / 120 * RowH));
-            _hot = IndexAt(e.Y); Invalidate();
+            if (!_glide.Enabled) _glideTo = _scroll;
+            _glideTo = Math.Max(0, Math.Min(Max, _glideTo - e.Delta * RowH / 120));
+            _glide.Start();
             base.OnMouseWheel(e);
         }
 
@@ -118,7 +130,7 @@ namespace GoodByeIO.UI
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            Focus();
+            Focus(); _glide.Stop();
             if (Max > 0 && e.X >= Width - 14) { _dragging = true; _dragFrom = e.Y; _dragScroll = _scroll; }
             base.OnMouseDown(e);
         }

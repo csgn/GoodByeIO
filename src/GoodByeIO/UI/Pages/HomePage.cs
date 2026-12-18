@@ -58,7 +58,7 @@ namespace GoodByeIO.UI
         readonly DropDown _user = new DropDown();
         readonly DropDown _preset = new DropDown();
         readonly TabStrip _tabs = new TabStrip(Strings.T("tab.devices"), Strings.T("tab.programs"), Strings.T("tab.files"));
-        readonly FlowLayoutPanel _list = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background };
+        readonly SmoothFlowPanel _list = new SmoothFlowPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background };
         readonly Panel _top = new Panel { Height = 254, BackColor = Theme.Background };
         readonly Panel _pending = new Panel { Height = 68, BackColor = Theme.Header, Visible = false };
         readonly Label _pendingText = new Label();
@@ -199,7 +199,7 @@ namespace GoodByeIO.UI
         // Cards are reused so that expanded groups and the scroll position survive a change.
         void Show(List<Control> controls)
         {
-            if (_list.Controls.Cast<Control>().SequenceEqual(controls)) return;
+            if (_list.Items.SequenceEqual(controls)) return;
             var scroll = _list.AutoScrollPosition;
             _list.Controls.Clear();
             _list.Controls.AddRange(controls.ToArray());
@@ -293,7 +293,7 @@ namespace GoodByeIO.UI
             var known = new[] { "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" }.Select(n => PathTokens.Token + "\\" + n).ToList();
             var shown = known.Concat(_staged.Folders.Where(f => !known.Contains(f, StringComparer.OrdinalIgnoreCase))).ToList();
             bool all = _staged.Folders.Count == 0;
-            card.Toggled = Change(on => { _staged.Folders.Clear(); if (!on) _staged.Folders.Add(known[0]); });
+            card.Toggled = Change(on => _staged.SetAllFolders(on, known[0]));
             var rows = shown.Select(f => new SwitchRow
             {
                 Name = InfoText.FolderName(f), Tip = f, On = all || _staged.Folders.Contains(f),

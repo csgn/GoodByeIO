@@ -7,7 +7,12 @@ namespace GoodByeIO.UI
     public class StackPage : Page
     {
         protected int Y = Pad;
-        public StackPage() { AutoScroll = true; }
+        readonly SmoothScroll _scroll;
+        public StackPage() { _scroll = new SmoothScroll(this); AutoScroll = true; AutoScrollMargin = new Size(0, SmoothScroll.BottomGap); }
+
+        protected override void OnMouseWheel(MouseEventArgs e) { _scroll.Wheel(e); }
+        protected override void WndProc(ref Message m) { if (_scroll != null) _scroll.FollowThumb(ref m); base.WndProc(ref m); }
+        protected override void Dispose(bool disposing) { if (disposing) _scroll.Dispose(); base.Dispose(disposing); }
 
         protected T Add<T>(T c, int gap = 12) where T : Control
         {

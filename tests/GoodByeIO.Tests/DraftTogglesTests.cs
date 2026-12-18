@@ -51,6 +51,19 @@ public class DraftTogglesTests
     }
 
     [Fact]
+    public void SwitchingAFolderOffAndOnAgain_IsNotAChange()
+    {
+        var known = new[] { "d", "doc", "dl" };
+        var saved = new ProfileDraft(); var d = new ProfileDraft();
+        d.SetFolder("d", false, known);
+        d.SetFolder("d", true, known);
+        Assert.Equal(0, d.Changes(saved));
+        d.SetFolder("d", false, known); d.SetFolder("doc", false, known);
+        d.SetFolder("doc", true, known); d.SetFolder("d", true, known);
+        Assert.Equal(0, d.Changes(saved));
+    }
+
+    [Fact]
     public void Preset_ReplacesTheDraft_ButStrictKeepsChosenPrograms()
     {
         var d = new ProfileDraft();

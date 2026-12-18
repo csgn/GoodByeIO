@@ -11,7 +11,7 @@ namespace GoodByeIO.UI
     public class ImportForm : Form
     {
         readonly string _path;
-        readonly FlowLayoutPanel _list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(20, 16, 0, 16) };
+        readonly FlowLayoutPanel _list = new SmoothFlowPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(20, 16, 0, 16) };
         readonly Dictionary<string, TextBox> _users = new Dictionary<string, TextBox>();
         TextBox _admin, _master;
         const int W = 380;

@@ -40,7 +40,7 @@ namespace GoodByeIO.UI
     {
         public override string Title { get { return Strings.T("title.settings"); } }
         public override bool Authenticated { get { return true; } }
-        readonly FlowLayoutPanel _list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background, Padding = new Padding(Pad, 12, 0, 16) };
+        readonly FlowLayoutPanel _list = new SmoothFlowPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background, Padding = new Padding(Pad, 12, 0, 16) };
         int RowW { get { return FlyoutForm.W - Pad * 2 - SystemInformation.VerticalScrollBarWidth + 4; } }
         StatusDto _st;
         bool _binding;

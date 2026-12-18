@@ -11,7 +11,7 @@ namespace GoodByeIO.UI
     {
         public override string Title { get { return Strings.T("trouble.title"); } }
 
-        readonly FlowLayoutPanel _list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background, Padding = new Padding(Pad, 12, 0, 8) };
+        readonly FlowLayoutPanel _list = new SmoothFlowPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background, Padding = new Padding(Pad, 12, 0, 8) };
         readonly FlatButton _copy = new FlatButton { Kind = ButtonKind.Secondary, Icon = Glyph.Copy };
         readonly FlatButton _again = new FlatButton { Icon = Glyph.Refresh };
         readonly Label _note = new Label { TextAlign = ContentAlignment.MiddleCenter, BackColor = Color.Transparent };

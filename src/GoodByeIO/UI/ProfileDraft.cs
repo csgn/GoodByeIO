@@ -71,11 +71,25 @@ namespace GoodByeIO.UI
             if (!AllowShell) foreach (var t in open) AllowedTools.Add(t);
         }
 
+        bool _narrowedFromAll; // the list was made by switching folders off while everything was open
+
+        public void SetAllFolders(bool usable, string onlyFolder)
+        {
+            Folders.Clear(); _narrowedFromAll = false;
+            if (!usable) Folders.Add(onlyFolder);
+        }
+
         /// <param name="known">The folders offered on the page; used when "all folders" is narrowed.</param>
         public void SetFolder(string folder, bool usable, IEnumerable<string> known)
         {
-            if (usable) { if (Folders.Count > 0) Folders.Add(folder); return; }
-            if (Folders.Count == 0) foreach (var k in known) Folders.Add(k);
+            if (usable)
+            {
+                if (Folders.Count == 0) return;
+                Folders.Add(folder);
+                if (_narrowedFromAll && Folders.SetEquals(known)) SetAllFolders(true, null); // back where it started
+                return;
+            }
+            if (Folders.Count == 0) { foreach (var k in known) Folders.Add(k); _narrowedFromAll = true; }
             if (Folders.Count > 1) Folders.Remove(folder); // an empty list would mean "everything"
         }
 
