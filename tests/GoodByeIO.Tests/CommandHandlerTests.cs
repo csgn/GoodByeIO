@@ -35,7 +35,7 @@ public class CommandHandlerTests
     {
         var r = Call(new Request { Cmd = Cmd.Status });
         Assert.True(r.Ok); Assert.False(r.Status.PasswordSet); Assert.False(r.Status.Active);
-        Assert.Equal(4, r.Status.Categories.Length);
+        Assert.Equal(8, r.Status.Categories.Length);
     }
 
     [Fact]

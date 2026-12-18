@@ -11,7 +11,7 @@ public class ConfigTests
     {
         var c = Config.Load(reg);
         Assert.False(c.Active);
-        Assert.Equal(4, c.Profile.Categories.Count);
+        Assert.Equal(8, c.Profile.Categories.Count);
         Assert.Empty(c.Profile.Devices);
         Assert.True(c.StartWithWindows);
         Assert.True(c.Tamper);

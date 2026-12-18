@@ -16,6 +16,9 @@ namespace GoodByeIO.Core
             if (Eq(pnpClass, "WPD")) return Category.Phones;
             if ((Eq(pnpClass, "Printer") || Eq(pnpClass, "PrintQueue")) && (Pre(instanceId, @"USB\") || Pre(instanceId, @"USBPRINT\")))
                 return Category.Printers;
+            if (Eq(pnpClass, "Net")) return Category.Network;
+            if (Eq(pnpClass, "Bluetooth") || Eq(pnpClass, "BluetoothRadio")) return Category.Bluetooth;
+            if (Eq(pnpClass, "Camera") || Eq(pnpClass, "Image")) return Category.Camera;
             return null;
         }
     }

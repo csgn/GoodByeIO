@@ -29,8 +29,8 @@ public class FakeRegistry : IRegistry
 
 public class FakeServices : IServices
 {
-    public readonly HashSet<string> Present = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Spooler" };
-    public readonly HashSet<string> Running = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Spooler" };
+    public readonly HashSet<string> Present = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Spooler", "bthserv", "Audiosrv", "AudioEndpointBuilder" };
+    public readonly HashSet<string> Running = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Spooler", "bthserv", "Audiosrv", "AudioEndpointBuilder" };
     public bool Exists(string n) { return Present.Contains(n); }
     public bool IsRunning(string n) { return Running.Contains(n); }
     public void Stop(string n) { Running.Remove(n); }
