@@ -147,6 +147,7 @@ namespace GoodByeIO.UI
         DeviceDto[] _devices = new DeviceDto[0];
         readonly Panel _banner = new Panel { Dock = DockStyle.Top, Height = 0, BackColor = Color.FromArgb(254, 249, 231), Visible = false };
         readonly Label _bannerText = new Label();
+        readonly Panel _viewerBar = new Panel();
         bool Viewer { get { return _status != null && _status.Role != null && _status.Role != "Admin"; } }
         SortedSet<Category> _savedCats = new SortedSet<Category>(), _stagedCats = new SortedSet<Category>();
         HashSet<string> _savedDevs = new HashSet<string>(StringComparer.OrdinalIgnoreCase), _stagedDevs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -181,10 +182,16 @@ namespace GoodByeIO.UI
             }
             _list.Controls.Add(ProtectedCard(cardW));
 
+            _viewerBar.Dock = DockStyle.Bottom; _viewerBar.Height = 0; _viewerBar.Visible = false; _viewerBar.BackColor = Theme.Surface;
+            var vdiag = new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("home.viewonly.diag"), Icon = Glyph.Document, Width = 150, Location = new Point(Pad, 8), Height = 36 };
+            var vabout = new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("home.viewonly.about"), Icon = Glyph.Info, Width = 150, Location = new Point(Pad + 160, 8), Height = 36 };
+            vdiag.Click += (s, e) => Shell.Navigate(new DiagnosticsPage());
+            vabout.Click += (s, e) => Shell.Navigate(new AboutPage(_status != null ? _status.Version : null));
+            _viewerBar.Controls.AddRange(new Control[] { vdiag, vabout });
             _bannerText.Dock = DockStyle.Fill; _bannerText.TextAlign = ContentAlignment.MiddleCenter; _bannerText.Font = Theme.Ui(9f, true);
             _bannerText.ForeColor = Color.FromArgb(146, 64, 14); _bannerText.Text = Strings.T("role.readonly.banner");
             _banner.Controls.Add(_bannerText);
-            Controls.Add(_list); Controls.Add(_banner); Controls.Add(_top); Controls.Add(_pending);
+            Controls.Add(_list); Controls.Add(_banner); Controls.Add(_top); Controls.Add(_pending); Controls.Add(_viewerBar);
             _list.BringToFront();
         }
 
@@ -216,6 +223,7 @@ namespace GoodByeIO.UI
             Shell.SetViewer(Viewer);
             _banner.Visible = Viewer; _banner.Height = Viewer ? 34 : 0;
             _hero.Enabled = !Viewer; _list.Enabled = !Viewer;
+            _viewerBar.Visible = Viewer; _viewerBar.Height = Viewer ? 52 : 0;
             Shell.UpdateChrome();
             ReloadDevices();
         }
