@@ -53,3 +53,15 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 29. Yeni bir Windows hesabı (komut satırından) açılırsa, o hesapla girişte de kiosk kilidi gelmeli (koruma makine geneli).
 30. Servis kurulu değilken programı aç: sarı uyarı kartı ("henüz kurulu değil, yönetici onayıyla kurun") görünmeli.
 31. Servisi (DACL korumalıyken) öldürmeye çalış: kısa sürede kendini yeniden başlatmalı (tekrarlı denemelerde de).
+
+## v3 — roller, hesaplar, yeni gruplar, güncelleyici
+32. Kurulumda parola+kurtarma sonrası "Kullanıcılar ve roller" sayfası gelir; roller atanır veya atlanır.
+33. Rol atandıktan sonra: Viewer hesabıyla gir → parolayla açılır ama arayüz salt-okunur (hero/kartlar pasif, "salt-okunur" şeridi, Çıkış ve dişli yok; Tanılama/Hakkında erişilebilir). Viewer tepsiyi öldürürse servis geri başlatır.
+34. Blocked hesabıyla gir → kilit ekranında parola alanı yok, sadece kapat/yeniden başlat ve "yönetiliyor" mesajı.
+35. Viewer/Blocked serviste yazma komutlarını çağıramaz (UI atlatılsa bile reddedilir).
+36. Kullanıcılar sayfasından yeni hesap oluştur (ad+parola+rol) → Windows hesabı açılır, o rolle. Sil → hesap ve verisi kalkar. Sahibinin mevcut hesabı silinemez (Sil düğmesi yok).
+37. Yeni gruplar: Ağ aç → internet/LAN gider; Kamera aç → kamera çalışmaz; Ses aç → mikrofon+hoparlör susar; Bluetooth aç → BT gider (BT klavye/fare uyarısı). Kapatınca hepsi geri gelir. Koruma aktifken sonradan takılan ağ/kamera/BT aygıtı da kapatılır.
+38. Lock: koruma KAPALIyken giriş kilit sormaz; AÇIKken sorar.
+39. Admin tepsi > Çıkış → "servis durdurulacak" uyarısı + parola → servis durur, tepsi kapanır.
+40. Ayarlar > Yazılım güncelleme → yeni 3.0.0 zip seç → parola → servis yeniden başlar, sürüm artar. (Başarısızsa Güvenli Mod yedeği.)
+41. Hakkında: sürüm 3.0.0, lisans (TR/EN), "açık kaynak bileşen yok", Sergen Çepoğlu / e-posta.

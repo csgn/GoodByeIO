@@ -1,4 +1,4 @@
-GoodByeIO 2.2.0
+GoodByeIO 3.0.0
 ===============
 
 EN — Blocks data ports (USB storage, CD/DVD, phones/cameras, printers) so data cannot be copied off
@@ -42,3 +42,31 @@ Kaldırma:  Ayarlar > GoodByeIO'yu kaldır (parola gerekir).
 Known limits / Bilinen sınırlar: a determined administrator (Safe Mode, taking ownership, removing the
 disk) can still get around it; use BitLocker for disk-level protection. / Kararlı bir yönetici (Güvenli
 Mod, sahiplik alma, diski sökme) yine atlatabilir; disk düzeyi koruma için BitLocker kullanın.
+
+v3 — Users & roles, more device groups, updater
+  - Roles per Windows account: Admin (full), View only (sees status, cannot change),
+    Blocked (cannot sign in). Set them in Settings > Users & roles. Until you assign
+    roles, the app stays single-password (everyone admin), so upgrades don't lock anyone out.
+  - Create/delete local accounts from Users & roles (deleting a GoodByeIO-created account
+    also removes its data).
+  - New blockable groups: Network/Internet, Bluetooth, Camera, Audio (mic + speakers).
+    Bluetooth blocking also disables Bluetooth keyboards/mice.
+  - Lock only appears while protection is active.
+  - Admin tray > Exit stops the protection service (with a warning).
+  - Settings > Software update: pick a new .zip to update. If it fails, replace
+    GoodByeIO.exe in C:\Program Files\GoodByeIO in Safe Mode.
+  - About: version, license, developer (Sergen Çepoğlu).
+
+v3 — Kullanıcılar/roller, daha fazla aygıt grubu, güncelleyici
+  - Windows hesabı başına rol: Yönetici (tam), Yalnızca görüntüle (durumu görür,
+    değiştiremez), Engelli (giriş yapamaz). Ayarlar > Kullanıcılar ve roller'den atayın.
+    Rol atamadıkça tek parolalı kalır (herkes yönetici), yükseltme kimseyi kilitlemez.
+  - Kullanıcılar sayfasından yerel hesap oluşturma/silme (GoodByeIO'nun oluşturduğu hesabı
+    silmek verilerini de kaldırır).
+  - Yeni gruplar: Ağ/İnternet, Bluetooth, Kamera, Ses (mikrofon + hoparlör). Bluetooth
+    engeli Bluetooth klavye/fareyi de kapatır.
+  - Kilit yalnızca koruma aktifken gelir.
+  - Yönetici tepsi > Çıkış, koruma servisini durdurur (uyarıyla).
+  - Ayarlar > Yazılım güncelleme: yeni .zip seçip güncelleyin. Başarısız olursa Güvenli
+    Mod'da C:\Program Files\GoodByeIO içindeki GoodByeIO.exe'yi değiştirin.
+  - Hakkında: sürüm, lisans, geliştirici (Sergen Çepoğlu).
