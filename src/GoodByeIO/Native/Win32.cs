@@ -53,6 +53,39 @@ namespace GoodByeIO.Native
         [DllImport("cfgmgr32.dll")] public static extern int CM_Get_Parent(out uint parent, uint devInst, int flags);
         [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] public static extern int CM_Get_Device_ID(uint devInst, StringBuilder buffer, int len, int flags);
 
+        [DllImport("advapi32.dll", SetLastError = true)]
+        public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+        [DllImport("advapi32.dll", SetLastError = true)]
+        static extern bool GetTokenInformation(IntPtr token, int tokenInfoClass, IntPtr info, int len, out int retLen);
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        static extern bool ConvertSidToStringSid(IntPtr sid, out IntPtr str);
+        [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+
+        /// <summary>Verilen oturumdaki kullanicinin SID dizesi (hata: null).</summary>
+        public static string SessionUserSid(uint session)
+        {
+            IntPtr token;
+            if (!WTSQueryUserToken(session, out token)) return null;
+            try { return TokenSid(token); } finally { CloseHandle(token); }
+        }
+
+        static string TokenSid(IntPtr token)
+        {
+            int len;
+            GetTokenInformation(token, 1 /*TokenUser*/, IntPtr.Zero, 0, out len);
+            if (len <= 0) return null;
+            IntPtr buf = Marshal.AllocHGlobal(len);
+            try
+            {
+                if (!GetTokenInformation(token, 1, buf, len, out len)) return null;
+                IntPtr sidPtr = Marshal.ReadIntPtr(buf); // TOKEN_USER.User.Sid
+                IntPtr strPtr;
+                if (!ConvertSidToStringSid(sidPtr, out strPtr)) return null;
+                try { return Marshal.PtrToStringAuto(strPtr); } finally { LocalFree(strPtr); }
+            }
+            finally { Marshal.FreeHGlobal(buf); }
+        }
+
         public static string ParentDeviceId(string deviceId)
         {
             uint inst, parent;

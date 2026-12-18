@@ -12,7 +12,9 @@ public class CommandHandlerTests
     Logger log = new Logger(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gbio-t", "h.log"));
     DateTime now = new DateTime(2026, 12, 18, 12, 0, 0);
     SessionLocks locks = new SessionLocks();
+    RoleStore roles;
     ShieldEngine engine; PasswordGate gate; ConfigStore store; CommandHandler h;
+    static string Sid(int session) { return "S-1-5-21-" + session; }
     List<string> steps = new List<string>();
 
     public CommandHandlerTests()
@@ -20,7 +22,8 @@ public class CommandHandlerTests
         engine = new ShieldEngine(reg, svc, dev, log);
         gate = new PasswordGate(reg, log, () => now);
         store = new ConfigStore(reg);
-        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, () => now);
+        roles = new RoleStore(reg);
+        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, roles, Sid, () => now);
     }
 
     Response Call(Request r, int session = 1) { return h.Handle(r, session, p => steps.Add(p.Progress)); }
@@ -254,6 +257,58 @@ public class CommandHandlerTests
         h.OnUsbKeyVerified();
         Assert.True(raised);
     }
+
+    [Fact]
+    public void Setup_SeedsCallerAsAdmin()
+    {
+        Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }, 1);
+        Assert.True(roles.IsConfigured);
+        Assert.Equal(Role.Admin, roles.GetRole(Sid(1)));
+    }
+
+    [Fact]
+    public void Viewer_Activate_Forbidden_NoChange()
+    {
+        var t = Token();                 // session 1 = admin (seeded by Token via gate? no) 
+        roles.SetRole(Sid(1), Role.Admin);
+        roles.SetRole(Sid(2), Role.Viewer);
+        var tv = Call(new Request { Cmd = Cmd.Auth, Password = "pw" }, 2).Token;
+        var r = Call(new Request { Cmd = Cmd.Activate, Token = tv }, 2);
+        Assert.Equal(Err.Forbidden, r.Error);
+        Assert.False(engine.IsActive);
+    }
+
+    [Fact]
+    public void Viewer_Status_AllowedWithRole()
+    {
+        gate.Set("pw"); roles.SetRole(Sid(2), Role.Viewer); roles.SetRole(Sid(1), Role.Admin);
+        var r = Call(new Request { Cmd = Cmd.Status }, 2);
+        Assert.True(r.Ok); Assert.Equal("Viewer", r.Status.Role);
+    }
+
+    [Fact]
+    public void Viewer_CanReadDevices_ButNotClearLog()
+    {
+        gate.Set("pw"); roles.SetRole(Sid(1), Role.Admin); roles.SetRole(Sid(2), Role.Viewer);
+        var tv = Call(new Request { Cmd = Cmd.Auth, Password = "pw" }, 2).Token;
+        Assert.True(Call(new Request { Cmd = Cmd.Devices, Token = tv }, 2).Ok);
+        Assert.Equal(Err.Forbidden, Call(new Request { Cmd = Cmd.ClearLog, Token = tv }, 2).Error);
+    }
+
+    [Fact]
+    public void Blocked_Auth_Forbidden()
+    {
+        gate.Set("pw"); roles.SetRole(Sid(1), Role.Admin); roles.SetRole(Sid(3), Role.Blocked);
+        Assert.Equal(Err.Forbidden, Call(new Request { Cmd = Cmd.Auth, Password = "pw" }, 3).Error);
+    }
+
+    [Fact]
+    public void Legacy_NoRoles_PasswordHolderIsAdmin()
+    {
+        gate.Set("pw"); // roller bos -> legacy -> admin
+        var t = Call(new Request { Cmd = Cmd.Auth, Password = "pw" }, 7).Token;
+        Assert.True(Call(new Request { Cmd = Cmd.Activate, Token = t }, 7).Ok);
+    }
 }
 
 // Pasife gecerken izleyici (TamperWatcher) ile cakismayi onleyen sira: once Active=false, sonra Restore.
@@ -287,7 +342,7 @@ public class DeactivateOrderingTests
         var engine = new ShieldEngine(probe, new FakeServices(), new FakeDevices(), log);
         var gate = new PasswordGate(probe, log, () => System.DateTime.Now);
         var store = new ConfigStore(probe);
-        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), () => System.DateTime.Now);
+        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), new RoleStore(inner), s => "S-1-5-21-" + s, () => System.DateTime.Now);
         var token = h.Handle(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }, 1, null).Token;
         h.Handle(new Request { Cmd = Cmd.Activate, Token = token }, 1, null);
         Assert.True(engine.IsActive);

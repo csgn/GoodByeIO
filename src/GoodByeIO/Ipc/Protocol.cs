@@ -18,7 +18,7 @@ namespace GoodByeIO.Ipc
     {
         public const string Auth = "auth", Wrong = "wrong", Locked = "locked", NotSet = "notset", Already = "already",
             Active = "active", Empty = "empty", Unknown = "unknown", Partial = "partial", Usb = "usb", Internal = "internal",
-            NoService = "noservice";
+            NoService = "noservice", Forbidden = "forbidden";
     }
 
     [DataContract] public class SettingsDto
@@ -40,6 +40,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public bool UsbKeyConfigured;
         [DataMember] public int LockRemainingSec;
         [DataMember] public string Version;
+        [DataMember] public string Role;
     }
 
     [DataContract] public class DeviceDto

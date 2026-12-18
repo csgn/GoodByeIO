@@ -16,6 +16,7 @@ namespace GoodByeIO.Service
 
         readonly ShieldEngine _e; readonly PasswordGate _g; readonly ConfigStore _store; readonly IDeviceControl _dev;
         readonly Logger _log; readonly SessionLocks _locks; readonly IUsbKeyService _usb; readonly Func<DateTime> _clock;
+        readonly RoleStore _roles; readonly Func<int, string> _sid;
         readonly Dictionary<string, Tuple<int, DateTime>> _tokens = new Dictionary<string, Tuple<int, DateTime>>();
         readonly object _lock = new object();
 
@@ -24,10 +25,17 @@ namespace GoodByeIO.Service
         public string Version = "2.2.0";
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
-            SessionLocks locks, IUsbKeyService usb, Func<DateTime> clock)
+            SessionLocks locks, IUsbKeyService usb, RoleStore roles, Func<int, string> sessionSid, Func<DateTime> clock)
         {
-            _e = e; _g = g; _store = store; _dev = dev; _log = log; _locks = locks; _usb = usb; _clock = clock;
+            _e = e; _g = g; _store = store; _dev = dev; _log = log; _locks = locks; _usb = usb; _roles = roles; _sid = sessionSid; _clock = clock;
         }
+
+        // Yazma/yonetim komutlari: yalnizca Admin.
+        static readonly HashSet<string> AdminCommands = new HashSet<string> {
+            Cmd.Activate, Cmd.Deactivate, Cmd.Apply, Cmd.Settings, Cmd.ClearLog, Cmd.PrepareKey, Cmd.RemoveKey,
+            Cmd.Uninstall, Cmd.ChangePassword, Cmd.RegenRecovery, Cmd.Recover };
+
+        Role RoleOf(int session) { return _roles.GetRole(_sid(session)); }
 
         public Response Handle(Request r, int session, Action<Response> progress)
         {
@@ -49,9 +57,11 @@ namespace GoodByeIO.Service
                     if (_g.IsSet) return Response.Fail(Err.Already);
                     if (string.IsNullOrEmpty(r.NewPassword)) return Response.Fail(Err.Empty);
                     _g.Set(r.NewPassword);
+                    _roles.SetRole(_sid(session), Role.Admin); // kuran = admin
                     return new Response { Ok = true, RecoveryKey = _g.CreateRecoveryKey(), Token = NewToken(session) };
                 case Cmd.Auth:
                 {
+                    if (RoleOf(session) == Role.Blocked) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     return new Response { Ok = true, Token = NewToken(session) };
                 }
@@ -61,12 +71,14 @@ namespace GoodByeIO.Service
                 }
                 case Cmd.Unlock:
                 {
+                    if (RoleOf(session) == Role.Blocked) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     _locks.Unlock(session); _log.Info("Session " + session + " unlocked.");
                     return Response.Success();
                 }
                 case Cmd.Recover:
                 {
+                    if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     if (string.IsNullOrEmpty(r.NewPassword)) return Response.Fail(Err.Empty);
                     var v = _g.VerifyRecovery(r.RecoveryKey);
                     if (v != VerifyResult.Ok) return Response.Fail(v == VerifyResult.LockedOut ? Err.Locked : Err.Wrong);
@@ -77,17 +89,20 @@ namespace GoodByeIO.Service
                 }
                 case Cmd.ChangePassword:
                 {
+                    if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     if (string.IsNullOrEmpty(r.NewPassword)) return Response.Fail(Err.Empty);
                     _g.Set(r.NewPassword); return Response.Success();
                 }
                 case Cmd.RegenRecovery:
                 {
+                    if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     return new Response { Ok = true, RecoveryKey = _g.CreateRecoveryKey() };
                 }
                 case Cmd.Deactivate:
                 {
+                    if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     step("step.prepare");
                     _store.Mutate(c => c.Active = false); // once pasif isaretle, sonra bloklari kaldir (izleyici yeniden uygulamasin)
@@ -98,6 +113,7 @@ namespace GoodByeIO.Service
                 }
                 case Cmd.Uninstall:
                 {
+                    if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     _store.Mutate(c => c.Active = false);
                     _e.Restore();
@@ -111,6 +127,7 @@ namespace GoodByeIO.Service
             // Asagidaki komutlar gecerli bir oturum belirteci ister.
             if (!TokenCommands.Contains(r.Cmd)) return Response.Fail(Err.Unknown);
             if (!ValidToken(r.Token, session)) return Response.Fail(Err.Auth);
+            if (AdminCommands.Contains(r.Cmd) && RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
             var cfg = _store.Current;
             switch (r.Cmd)
             {
@@ -202,7 +219,8 @@ namespace GoodByeIO.Service
                 DeviceControlSupported = SafeSupported(),
                 UsbKeyConfigured = c.UsbKeyDevice != null && c.UsbKeyHash != null,
                 LockRemainingSec = (int)Math.Ceiling(_g.LockRemaining.TotalSeconds),
-                Version = Version
+                Version = Version,
+                Role = RoleOf(session).ToString()
             };
         }
 
