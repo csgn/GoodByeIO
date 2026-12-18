@@ -1,5 +1,11 @@
-GoodByeIO 4.2.1
+GoodByeIO 4.2.2
 ===============
+
+v4.2.2
+  - Kullanıcılar sayfasında kendi yönetici hesabınız en üstte ve ayarsız görünür. Başka bir hesabı
+    yönetici yapmak onay ister.
+  - Giriş ekranına "Oturumu kapat" eklendi. "Engelli" rolünün adı "Giriş yapamaz" oldu ve bu ekranda
+    artık parola istenmiyor.
 
 v4.2.1
   - Klasör kısıtlaması olan hesapta Windows diski (C:) Gezgin'de gizlenir ve gezinmeye kapanır.

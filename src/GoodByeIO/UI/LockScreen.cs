@@ -117,11 +117,13 @@ namespace GoodByeIO.UI
             _err = new Label { Bounds = new Rectangle(x, y + 490, W, 24), ForeColor = Color.FromArgb(252, 165, 165), BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleCenter, Font = Theme.Ui(9.5f) };
             var hint = Center(Strings.T("lock.usbhint"), 9f, false, Color.FromArgb(100, 116, 139), Height - 96, 22);
             // Kullanici kilitte mahsur kalmasin: kapat / yeniden baslat.
-            var shut = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.shutdown"), Icon = Glyph.Power, Bounds = new Rectangle(Width / 2 - 230, Height - 64, 220, 40) };
-            var restart = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.restart"), Icon = Glyph.Refresh, Bounds = new Rectangle(Width / 2 + 10, Height - 64, 220, 40) };
+            var signOut = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.signout"), Icon = Glyph.User, Bounds = new Rectangle(Width / 2 - 316, Height - 64, 200, 40) };
+            var shut = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.shutdown"), Icon = Glyph.Power, Bounds = new Rectangle(Width / 2 - 100, Height - 64, 200, 40) };
+            var restart = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.restart"), Icon = Glyph.Refresh, Bounds = new Rectangle(Width / 2 + 116, Height - 64, 200, 40) };
+            signOut.Click += (s, e) => Power("/l");
             shut.Click += (s, e) => Power("/s");
             restart.Click += (s, e) => Power("/r");
-            Controls.AddRange(new Control[] { _unlockPanel, _recoverPanel, _err, hint, shut, restart });
+            Controls.AddRange(new Control[] { _unlockPanel, _recoverPanel, _err, hint, signOut, shut, restart });
 
             unlock.Click += (s, e) => Unlock();
             _pw.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Unlock(); } };
@@ -129,8 +131,12 @@ namespace GoodByeIO.UI
             if (_role == "Blocked")
             {
                 _pw.Visible = false; unlock.Visible = false; forgot.Visible = false;
-                var managed = new TextLabel(Strings.T("lock.managed"), 11f, false, Color.FromArgb(203, 213, 225)) { TextAlign = ContentAlignment.MiddleCenter, Location = new Point(0, 44) };
-                managed.Fit(W); _unlockPanel.Controls.Add(managed);
+                text.Visible = false; hint.Visible = false; signOut.Visible = false; // buyuk dugme zaten var
+                var managed = new TextLabel(Strings.T("lock.managed"), 11f, false, Color.FromArgb(203, 213, 225)) { TextAlign = ContentAlignment.MiddleCenter, Location = new Point(0, 0) };
+                managed.Fit(W);
+                var leave = new FlatButton { Text = Strings.T("lock.signout"), Icon = Glyph.User, Bounds = new Rectangle(0, managed.Height + 24, W, 42) };
+                leave.Click += (s, e) => Power("/l");
+                _unlockPanel.Controls.Add(managed); _unlockPanel.Controls.Add(leave);
             }
             if (_role == "Viewer") ShowInfo(x, y, W, hint);
             back.Click += (s, e) => { _recoverPanel.Visible = false; _unlockPanel.Visible = true; _err.Text = ""; _pw.Box.Focus(); };
@@ -165,7 +171,7 @@ namespace GoodByeIO.UI
 
         void Power(string flag)
         {
-            try { Process.Start(new ProcessStartInfo("shutdown.exe", flag + " /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
+            try { Process.Start(new ProcessStartInfo("shutdown.exe", flag == "/l" ? flag : flag + " /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
             catch (Exception ex) { _err.Text = ex.Message; }
         }
 

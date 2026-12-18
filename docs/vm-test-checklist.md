@@ -102,3 +102,8 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 - [ ] Aynı hesapta Masaüstü açılır, dosya kaydedilir, izinli programlar ve Başlat menüsü çalışır.
 - [ ] PrtSc, Win+Shift+S, Başlat > Ekran Alıntısı Aracı ve Win+G ekran görüntüsü vermez.
 - [ ] Korumayı kapatıp yeniden giriş yapınca C: geri gelir.
+
+## v4.2.2
+
+- [ ] "Giriş yapamaz" hesabında parola yazısı yok; "Oturumu kapat" Windows giriş ekranına döner.
+- [ ] Kısıtlı hesabın bilgi ekranında "Oturumu kapat" çalışır ve tekrar girişte ekran yine gelir.

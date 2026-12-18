@@ -51,7 +51,7 @@ namespace GoodByeIO.UI
             _title.Dock = DockStyle.Top; _title.Height = TitleH; _title.BackColor = Theme.Header;
             _title.Paint += PaintTitle;
             _titleText.ForeColor = Color.White; _titleText.Font = Theme.Ui(10.5f, true); _titleText.AutoSize = false;
-            _titleText.TextAlign = ContentAlignment.MiddleLeft; _titleText.BackColor = Color.Transparent;
+            _titleText.TextAlign = ContentAlignment.MiddleLeft; _titleText.BackColor = Color.Transparent; _titleText.UseMnemonic = false;
             _titleText.SetBounds(48, 0, 220, TitleH);
             _back.SetBounds(4, 4, 40, 40); _back.Click += (s, e) => GoBack();
             _close.SetBounds(W - 44, 4, 40, 40); _close.Click += (s, e) => HideFlyout();

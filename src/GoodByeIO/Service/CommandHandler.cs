@@ -246,7 +246,13 @@ namespace GoodByeIO.Service
                     return Response.Success();
                 case Cmd.Users:
                 {
-                    var list = _users.ListLocalUsers().Select(u => new UserDto { Name = u.Name, Sid = u.Sid, Disabled = u.Disabled, Managed = u.Managed, Role = _roles.GetRole(u.Sid).ToString() }).ToArray();
+                    var me = _sid(session);
+                    // Once istegi yapan yonetici, sonra diger yoneticiler, sonra digerleri.
+                    var list = _users.ListLocalUsers()
+                        .Select(u => new UserDto { Name = u.Name, Sid = u.Sid, Disabled = u.Disabled, Managed = u.Managed, Role = _roles.GetRole(u.Sid).ToString(),
+                            IsCurrent = string.Equals(u.Sid, me, StringComparison.OrdinalIgnoreCase) })
+                        .OrderByDescending(u => u.IsCurrent).ThenByDescending(u => u.Role == "Admin").ThenBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase)
+                        .ToArray();
                     return new Response { Ok = true, Users = list };
                 }
                 case Cmd.SetRole:
@@ -271,6 +277,7 @@ namespace GoodByeIO.Service
                 case Cmd.DeleteUser:
                 {
                     if (string.IsNullOrEmpty(r.Sid)) return Response.Fail(Err.Empty);
+                    if (string.Equals(r.Sid, _sid(session), StringComparison.OrdinalIgnoreCase)) return Response.Fail(Err.Forbidden);
                     if (!_users.IsManaged(r.Sid)) return Response.Fail(Err.Forbidden);
                     if (!_users.Delete(r.Sid)) return Response.Fail(Err.Internal);
                     _roles.Remove(r.Sid);

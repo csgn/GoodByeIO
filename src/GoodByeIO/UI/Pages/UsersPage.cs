@@ -61,11 +61,24 @@ namespace GoodByeIO.UI
                 role.SelectedIndexChanged += async (s, e) =>
                 {
                     if (_binding) return;
+                    if (role.SelectedIndex == 0 && MessageBox.Show(Shell, Strings.T("users.admin.confirm", u.Name), "GoodByeIO", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    {
+                        OnShown(); return;
+                    }
                     var rr = await Svc.CallAsync(new Request { Cmd = Cmd.SetRole, Sid = sid, RoleName = RoleName(role.SelectedIndex) });
                     if (!IsDisposed && !rr.Ok && !Shell.HandleAuthError(rr)) { MessageBox.Show(Shell, Svc.ErrorText(rr), "GoodByeIO"); OnShown(); }
                 };
-                card.Controls.AddRange(new Control[] { badge, name, sub, role });
-                if (u.Managed)
+                card.Controls.AddRange(new Control[] { badge, name, sub });
+                if (u.IsCurrent)
+                {
+                    // Kendi yonetici hesabi: yanlislikla degistirilemesin diye rol listesi ve silme yok.
+                    badge.Glyph = Glyph.Shield;
+                    sub.Text = Strings.T("users.you");
+                    sub.Width = RowW - 66; // rol listesi olmadigi icin tam genislik
+                    card.Controls.Add(new TextLabel(Strings.T("role.Admin"), 9.5f, true, Theme.Success) { Location = new Point(RowW - 84, 8), Size = new Size(70, 24), TextAlign = ContentAlignment.MiddleRight });
+                }
+                else card.Controls.Add(role);
+                if (u.Managed && !u.IsCurrent)
                 {
                     var del = new IconButton { Glyph = Glyph.Delete, GlyphColor = Theme.Danger, HoverColor = Color.FromArgb(254, 226, 226), Size = new Size(26, 26), GlyphSize = 9f, Location = new Point(RowW - 20, 17) };
                     del.Click += (s, e) => DeleteUser(u);

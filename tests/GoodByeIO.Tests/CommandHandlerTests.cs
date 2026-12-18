@@ -426,3 +426,27 @@ public class DeactivateOrderingTests
         Assert.Equal(0, probe.ActiveWhenFirstBackupDeleted); // Active, bloklar kaldirilmadan once 0 olmali
     }
 }
+
+public class UserListTests
+{
+    [Fact]
+    public void Users_CurrentAdminFirst_ThenOtherAdmins_AndSelfIsMarked()
+    {
+        var reg = new FakeRegistry(); var users = new FakeUserManager();
+        var log = new Logger(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gbio-t", "u.log"));
+        var roles = new RoleStore(reg); var gate = new PasswordGate(reg, log, () => System.DateTime.Now);
+        var h = new CommandHandler(new ShieldEngine(reg, new FakeServices(), new FakeDevices(), log), gate, new ConfigStore(reg), new FakeDevices(), log,
+            new SessionLocks(), new FakeUsb(), roles, s => "S-ME", users, new ViolationFeed(() => System.DateTime.Now), new ProfileStore(reg), () => "S-ME", () => System.DateTime.Now);
+        users.Users.Add(new UserDto { Name = "aaa", Sid = "S-A" });
+        users.Users.Add(new UserDto { Name = "boss2", Sid = "S-B" });
+        users.Users.Add(new UserDto { Name = "zed", Sid = "S-ME" });
+        var token = h.Handle(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }, 1, null).Token;
+        roles.SetRole("S-B", Role.Admin);
+
+        var list = h.Handle(new Request { Cmd = Cmd.Users, Token = token }, 1, null).Users;
+
+        Assert.Equal(new[] { "zed", "boss2", "aaa" }, list.Select(u => u.Name).ToArray());
+        Assert.Equal(new[] { true, false, false }, list.Select(u => u.IsCurrent).ToArray());
+        Assert.Equal(Err.Forbidden, h.Handle(new Request { Cmd = Cmd.DeleteUser, Token = token, Sid = "S-ME" }, 1, null).Error);
+    }
+}

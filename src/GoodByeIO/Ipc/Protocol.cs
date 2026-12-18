@@ -81,6 +81,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public bool Disabled;
         [DataMember] public bool Managed;
         [DataMember] public string Role;
+        [DataMember] public bool IsCurrent; // istegi yapan yonetici
     }
 
     [DataContract] public class DriveDto
