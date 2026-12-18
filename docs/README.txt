@@ -1,5 +1,9 @@
-GoodByeIO 4.1.0
+GoodByeIO 4.2.0
 ===============
+
+v4.2
+  - Yenilenen program / klasör / disk seçimi (arama, simgeler, sürükle-bırak) ve açılır listeler.
+  - Redesigned program / folder / disk picker (search, icons, drag and drop) and drop-down lists.
 
 v4.1
   - Güncelleme (internetsiz): Ayarlar > Yazılım güncelleme > yeni sürümün .zip dosyasını seçin

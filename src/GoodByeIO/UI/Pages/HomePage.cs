@@ -144,9 +144,9 @@ namespace GoodByeIO.UI
         public override bool Authenticated { get { return true; } }
 
         readonly HeroToggle _hero = new HeroToggle();
-        readonly ComboBox _user = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
+        readonly DropDown _user = new DropDown();
         readonly FlowLayoutPanel _list = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background };
-        readonly Panel _top = new Panel { Height = 214, BackColor = Theme.Background };
+        readonly Panel _top = new Panel { Height = 222, BackColor = Theme.Background };
         readonly Panel _pending = new Panel { Height = 68, BackColor = Theme.Header, Visible = false };
         readonly Label _pendingText = new Label();
         readonly Dictionary<Category, GroupCard> _cards = new Dictionary<Category, GroupCard>();
@@ -165,7 +165,7 @@ namespace GoodByeIO.UI
             _hero.Location = new Point(Pad, 16);
             _hero.Click += (s, e) => ToggleProtection();
             var who = new TextLabel(Strings.T("home.user"), 9f, true) { Location = new Point(Pad, 148), Size = new Size(ContentWidth, 20) };
-            _user.Font = Theme.Ui(10f); _user.SetBounds(Pad, 172, ContentWidth, 30);
+            _user.SetBounds(Pad, 170, ContentWidth, 42);
             _user.SelectedIndexChanged += (s, e) =>
             {
                 if (_binding) return;
@@ -238,7 +238,7 @@ namespace GoodByeIO.UI
             var users = await Svc.CallAsync(new Request { Cmd = Cmd.Users });
             if (IsDisposed || Shell.HandleAuthError(users)) return;
             _binding = true;
-            _user.Items.Clear();
+            _user.ClearItems();
             _user.Items.Add(new Target { Sid = "default", Name = Strings.T("home.user.default") });
             foreach (var u in (users.Users ?? new UserDto[0]).Where(u => u.Role != "Admin" && !u.Disabled))
                 _user.Items.Add(new Target { Sid = u.Sid, Name = u.Name });

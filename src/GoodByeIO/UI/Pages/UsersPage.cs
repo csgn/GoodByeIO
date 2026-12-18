@@ -54,7 +54,7 @@ namespace GoodByeIO.UI
                 var badge = new IconBadge { Glyph = Glyph.User, Size = new Size(32, 32), Location = new Point(12, 14) };
                 var name = new TextLabel(u.Name + (u.Managed ? "  •" : ""), 10f, true) { Location = new Point(52, 10), Size = new Size(RowW - 200, 22), AutoEllipsis = true };
                 var sub = new TextLabel(u.Disabled ? Strings.T("users.disabled") : (u.Managed ? Strings.T("users.managed") : ""), 8.5f, false, Theme.Muted) { Location = new Point(52, 32), Size = new Size(RowW - 200, 18) };
-                var role = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 108, Font = Theme.Ui(9f), Location = new Point(RowW - 130, 16) };
+                var role = new DropDown { Size = new Size(108, 36), Location = new Point(RowW - 134, 12) };
                 role.Items.AddRange(RoleItems());
                 role.SelectedIndex = RoleIndex(u.Role);
                 var sid = u.Sid;
@@ -112,7 +112,7 @@ namespace GoodByeIO.UI
             var name = Add(new TextField(Strings.T("users.newname"), false));
             var pw = Add(new TextField(Strings.T("users.newpass"), true));
             AddText(Strings.T("users.role"), 9f, true, null, 4);
-            var role = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.Ui(10f), Height = 30 };
+            var role = new DropDown();
             role.Items.AddRange(new[] { Strings.T("role.Viewer"), Strings.T("role.Blocked"), Strings.T("role.Admin") });
             role.SelectedIndex = 0;
             Add(role, 10);

@@ -31,7 +31,7 @@ namespace GoodByeIO.UI
                     Controls.Add(new Label { Text = "\u203A", Font = Theme.Ui(16f), ForeColor = Theme.Muted, BackColor = Color.Transparent, AutoSize = false,
                         Size = new Size(20, 30), Location = new Point(width - 28, (Height - 30) / 2) });
                 Click += h;
-                foreach (Control c in Controls) if (!(c is ToggleSwitch) && !(c is ComboBox)) c.Click += h;
+                foreach (Control c in Controls) if (!(c is ToggleSwitch) && !(c is DropDown)) c.Click += h;
             }
         }
     }
@@ -63,9 +63,9 @@ namespace GoodByeIO.UI
 
         void Row(SettingRow r) { r.Margin = new Padding(0, 0, 0, 8); _list.Controls.Add(r); }
 
-        static ComboBox Combo(int width, params string[] items)
+        static DropDown Combo(int width, params string[] items)
         {
-            var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = width, Font = Theme.Ui(9f) };
+            var c = new DropDown { Size = new Size(width, 36) };
             c.Items.AddRange(items);
             return c;
         }
@@ -183,7 +183,7 @@ namespace GoodByeIO.UI
     {
         public override string Title { get { return Strings.T("usb.title"); } }
         public override bool Authenticated { get { return true; } }
-        readonly ComboBox _drives = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.Ui(10f), FlatStyle = FlatStyle.Flat, Height = 32 };
+        readonly DropDown _drives = new DropDown();
         readonly Label _msg;
         readonly FlatButton _prepare, _remove, _refresh, _master;
         DriveDto[] _list = new DriveDto[0];
@@ -244,7 +244,7 @@ namespace GoodByeIO.UI
             _remove.Visible = st.Ok && st.Status.UsbKeyConfigured;
             var r = await Svc.CallAsync(new Request { Cmd = Cmd.Drives });
             if (IsDisposed || Shell.HandleAuthError(r)) return;
-            _drives.Items.Clear();
+            _drives.ClearItems();
             if (!r.Ok)
             {
                 _list = new DriveDto[0];
