@@ -15,13 +15,13 @@ public class RoleStoreTests
     }
 
     [Fact]
-    public void AfterSetRole_IsConfigured_UnknownSidIsBlocked()
+    public void AfterSetRole_IsConfigured_UnknownSidIsRestricted()
     {
         var s = S();
         s.SetRole("S-1-5-21-1", Role.Admin);
         Assert.True(s.IsConfigured);
         Assert.Equal(Role.Admin, s.GetRole("S-1-5-21-1"));
-        Assert.Equal(Role.Blocked, s.GetRole("S-1-5-21-999"));
+        Assert.Equal(Role.Viewer, s.GetRole("S-1-5-21-999"));
     }
 
     [Fact]
@@ -35,12 +35,12 @@ public class RoleStoreTests
     }
 
     [Fact]
-    public void Remove_ClearsSid_FallsBackToBlockedWhenConfigured()
+    public void Remove_ClearsSid_FallsBackToRestrictedWhenConfigured()
     {
         var s = S();
         s.SetRole("A", Role.Admin); s.SetRole("V", Role.Viewer);
         s.Remove("V");
-        Assert.Equal(Role.Blocked, s.GetRole("V"));
+        Assert.Equal(Role.Viewer, s.GetRole("V"));
     }
 
     [Fact]

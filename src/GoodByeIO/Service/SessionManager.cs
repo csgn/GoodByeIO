@@ -22,6 +22,8 @@ namespace GoodByeIO.Service
         static readonly string ExplorerExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         readonly object _lock = new object();
         volatile bool _stopping;
+        /// <summary>Oturumdaki kullanicinin rolu (null: tek parolali eski kurulum).</summary>
+        public Func<int, Role?> RoleOfSession = s => null;
 
         public SessionManager(ConfigStore store, SessionLocks locks, LockPolicy policy, Logger log, string exePath)
         {
@@ -30,6 +32,8 @@ namespace GoodByeIO.Service
             _locks.Locked += StartExplorerGuard;
             _locks.Unlocked += OnUnlocked;
         }
+
+        bool Restricted(int session) { var r = RoleOfSession(session); return r.HasValue && r.Value != Role.Admin; }
 
         void StartExplorerGuard(int session)
         {
@@ -84,16 +88,20 @@ namespace GoodByeIO.Service
             var cfg = _store.Current;
             foreach (var id in ActiveSessions())
             {
-                if (boot) OnLogon(id);
+                if (boot) OnLogon(id, true);
                 else if (cfg.Active || cfg.StartWithWindows) Launch(id);
             }
             SyncPolicy();
         }
 
-        public void OnLogon(int session)
+        /// <param name="newLogon">Gercek oturum acilisi (kisitli kullanicinin bilgilendirme ekrani yalnizca o zaman gelir).</param>
+        public void OnLogon(int session, bool newLogon)
         {
             var cfg = _store.Current;
-            if (cfg.LockRequired) { _locks.Lock(session); _log.Info("Session " + session + " locked at logon."); }
+            var role = RoleOfSession(session);
+            bool exempt = role == Role.Admin;
+            bool wants = role != Role.Viewer || newLogon;
+            if (cfg.LockRequired && !exempt && wants) { _locks.Lock(session); _log.Info("Session " + session + " locked at logon."); }
             if (cfg.Active || cfg.StartWithWindows || _locks.IsLocked(session)) Launch(session);
         }
 
@@ -168,10 +176,10 @@ namespace GoodByeIO.Service
             Win32.WaitForSingleObject(proc, 0xFFFFFFFF);
             Win32.CloseHandle(proc);
             lock (_lock) { IntPtr cur; if (_procs.TryGetValue(session, out cur) && cur == proc) _procs.Remove(session); }
-            if (_stopping || !_locks.IsLocked(session)) return;
+            if (_stopping || !(_locks.IsLocked(session) || (_store.Current.Active && Restricted(session)))) return;
             // Kilitliyken kapatildi: yeniden baslat (cok hizli cikiyorsa geri cekil).
             Thread.Sleep((DateTime.UtcNow - started).TotalSeconds < 3 ? 5000 : 300);
-            if (!_stopping && _locks.IsLocked(session)) { _log.Warn("Tray exited while session " + session + " is locked; restarting."); Launch(session); }
+            if (!_stopping && (_locks.IsLocked(session) || Restricted(session))) { _log.Warn("Tray exited in restricted session " + session + "; restarting."); Launch(session); }
         }
     }
 }

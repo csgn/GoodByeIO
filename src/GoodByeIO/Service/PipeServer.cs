@@ -78,7 +78,7 @@ namespace GoodByeIO.Service
                     var rd = new StreamReader(s, enc);
                     var w = new StreamWriter(s, enc) { AutoFlush = true };
                     var line = rd.ReadLine();
-                    if (line == null || line.Length > 65536) return;
+                    if (line == null || line.Length > 262144) return;
                     Request req;
                     try { req = Json.Read<Request>(line); } catch { w.WriteLine(Json.Write(Response.Fail(Err.Unknown))); return; }
                     var resp = _h.Handle(req, (int)session, p => { try { w.WriteLine(Json.Write(p)); } catch { } });

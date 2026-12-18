@@ -1,5 +1,29 @@
-GoodByeIO 3.1.0
+GoodByeIO 4.0.0
 ===============
+
+v4.0 — TR
+  - Yönetici hesapları tüm kısıtlamalardan muaftır. Diğer hesaplar "Kısıtlı" sayılır.
+  - Her kullanıcıya ayrı ayar: aygıt grupları (mikrofon ve kamera ayrı), izinli programlar,
+    izinli klasörler, gizli diskler, komut satırı ve sistem araçları (varsayılan kapalı).
+  - Varsayılan profilde tüm aygıt grupları (ağ ve ses dahil) engellidir; koruma açmadan önce
+    "Yeni / diğer hesaplar" ve her kullanıcı için seçimleri gözden geçirin.
+  - Kısıtlı kullanıcı girişte şifresiz bilgi ekranı görür ve "Devam et" ile masaüstüne geçer.
+  - Master USB: Ayarlar > USB kilit açma anahtarı > "Master USB oluştur". Diğer bilgisayarda
+    kur.bat çalıştırın. Bellek parola özetini taşır ve kilidi açar; anahtar gibi saklayın.
+    Korumanın açık olduğu bir bilgisayara takılırsa korumayı kapatır ve parolayı sıfırlar.
+
+v4.0 — EN
+  - Admin accounts are exempt from every restriction. All other accounts are "Restricted".
+  - Per user: device groups, allowed programs, allowed folders, hidden disks, command line and
+    system tools (off by default). The default profile blocks all device groups, network and audio included.
+  - Restricted users see an information screen at sign-in and continue without a password.
+  - Master USB: unlock key + installer + settings; run kur.bat on the other PC.
+
+Known limits (v4) / Bilinen sınırlar
+  - Yasak program bir an görünüp kapanabilir; Microsoft Store uygulamaları program listesinde
+    yoktur ve engellenmez. / A blocked program may flash briefly; Store apps are not covered.
+  - Klasör engeli NTFS izniyle yapılır; yönetici veya Güvenli Mod atlatabilir.
+  - Masaüstü/Belgeler OneDrive'a yönlendirilmişse OneDrive klasörünü "Klasör ekle" ile seçin.
 
 EN — Blocks data ports (USB storage, CD/DVD, phones/cameras, printers) so data cannot be copied off
 this PC while it is at a repair shop or used by someone else. Keyboards and mice are never blocked.

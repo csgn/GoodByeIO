@@ -32,11 +32,26 @@ namespace GoodByeIO
             Strings.Init();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if (mode == "--setup" && args.Length > 1) return Setup(args[1]);
+            if (mode == "--import" && args.Length > 1) { Application.Run(new ImportForm(args[1])); return 0; }
             bool created;
             _instance = new Mutex(true, @"Local\GoodByeIO.Tray", out created);
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\GoodByeIO.Show");
             if (!created) { show.Set(); return 0; }
             Application.Run(new TrayApp(show, mode != "--tray"));
+            return 0;
+        }
+
+        // Master USB kur.bat: kur (UAC), yapilandirmayi oturumun kullanicisi olarak yukle, tepsiyi baslat.
+        static int Setup(string config)
+        {
+            if (!Installer.IsInstalled() && (Installer.RunElevated("--install") != 0 || !Installer.IsInstalled()))
+            {
+                MessageBox.Show(Strings.T("setup.install.failed"), "GoodByeIO");
+                return 1;
+            }
+            Application.Run(new ImportForm(config));
+            try { System.Diagnostics.Process.Start(Installer.InstalledExe, "--tray"); } catch { }
             return 0;
         }
 

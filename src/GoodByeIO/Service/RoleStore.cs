@@ -10,7 +10,7 @@ namespace GoodByeIO.Service
     /// <summary>
     /// Windows hesabi (SID) -> rol. HKLM\SOFTWARE\GoodByeIO\Roles altinda saklanir.
     /// Hic rol atanmamissa (legacy) herkes Admin sayilir; herhangi bir rol atanınca
-    /// (strict) atanmamis her SID Blocked olur.
+    /// (strict) atanmamis her SID Viewer (kisitli) sayilir. Admin kisitlamalardan muaftir.
     /// </summary>
     public class RoleStore
     {
@@ -25,7 +25,7 @@ namespace GoodByeIO.Service
         {
             var v = sid == null ? null : _reg.GetString(RolesPath, sid);
             if (v != null) { Role r; if (Enum.TryParse(v, true, out r)) return r; }
-            return IsConfigured ? Role.Blocked : Role.Admin;
+            return IsConfigured ? Role.Viewer : Role.Admin;
         }
 
         public void SetRole(string sid, Role role) { _reg.SetString(RolesPath, sid, role.ToString()); }

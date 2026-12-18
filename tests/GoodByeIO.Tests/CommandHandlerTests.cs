@@ -13,6 +13,7 @@ public class CommandHandlerTests
     DateTime now = new DateTime(2026, 12, 18, 12, 0, 0);
     SessionLocks locks = new SessionLocks();
     RoleStore roles; FakeUserManager users = new FakeUserManager();
+    ProfileStore profiles;
     ShieldEngine engine; PasswordGate gate; ConfigStore store; CommandHandler h;
     static string Sid(int session) { return "S-1-5-21-" + session; }
     List<string> steps = new List<string>();
@@ -23,7 +24,8 @@ public class CommandHandlerTests
         gate = new PasswordGate(reg, log, () => now);
         store = new ConfigStore(reg);
         roles = new RoleStore(reg);
-        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, roles, Sid, users, new ViolationFeed(() => now), () => now);
+        profiles = new ProfileStore(reg);
+        h = new CommandHandler(engine, gate, store, dev, log, locks, usb, roles, Sid, users, new ViolationFeed(() => now), profiles, () => Sid(9), () => now);
     }
 
     Response Call(Request r, int session = 1) { return h.Handle(r, session, p => steps.Add(p.Progress)); }
@@ -38,7 +40,7 @@ public class CommandHandlerTests
     {
         var r = Call(new Request { Cmd = Cmd.Status });
         Assert.True(r.Ok); Assert.False(r.Status.PasswordSet); Assert.False(r.Status.Active);
-        Assert.Equal(9, r.Status.Categories.Length);
+        Assert.Equal(10, r.Status.Profile.Categories.Length);
     }
 
     [Fact]
@@ -91,7 +93,8 @@ public class CommandHandlerTests
     [Fact]
     public void Activate_AppliesProfile_StreamsProgress_SetsActive()
     {
-        var r = Call(new Request { Cmd = Cmd.Activate, Token = Token(), Categories = new[] { "UsbStorage", "Printers" }, Devices = new string[0] });
+        profiles.Default = new Profile(new[] { Category.UsbStorage, Category.Printers }, null);
+        var r = Call(new Request { Cmd = Cmd.Activate, Token = Token() });
         Assert.True(r.Ok);
         Assert.True(store.Current.Active);
         Assert.True(engine.IsCategoryApplied(Category.UsbStorage));
@@ -120,32 +123,65 @@ public class CommandHandlerTests
         Assert.Contains("restore.UsbStorage", steps);
     }
 
+    static ProfileDto Dto(string[] cats, params string[] devices) { return new ProfileDto { Categories = cats, Devices = devices }; }
+
     [Fact]
     public void Apply_WhilePassive_OnlySavesProfile()
     {
-        var r = Call(new Request { Cmd = Cmd.Apply, Token = Token(), Categories = new[] { "CdDvd" }, Devices = new[] { "X" } });
+        var r = Call(new Request { Cmd = Cmd.Apply, Token = Token(), Profile = Dto(new[] { "CdDvd" }, "X") });
         Assert.True(r.Ok);
         Assert.False(engine.IsActive);
-        Assert.Equal(new[] { Category.CdDvd }, store.Current.Profile.Categories.ToArray());
-        Assert.Contains("X", store.Current.Profile.Devices);
+        Assert.Equal(new[] { Category.CdDvd }, profiles.Default.Categories.ToArray());
+        Assert.Contains("X", profiles.Default.Devices);
     }
 
     [Fact]
-    public void Apply_WhileActive_Syncs()
+    public void Apply_WhileActive_Syncs_AndSignalsRestrictions()
     {
-        var t = Token();
+        var t = Token(); int signals = 0; h.RestrictionsChanged += () => signals++;
         Call(new Request { Cmd = Cmd.Activate, Token = t });
-        Call(new Request { Cmd = Cmd.Apply, Token = t, Categories = new[] { "CdDvd" }, Devices = new string[0] });
+        Call(new Request { Cmd = Cmd.Apply, Token = t, Profile = Dto(new[] { "CdDvd" }) });
         Assert.False(engine.IsCategoryApplied(Category.UsbStorage));
         Assert.True(engine.IsCategoryApplied(Category.CdDvd));
+        Assert.Equal(2, signals);
     }
 
     [Fact]
     public void Apply_UnknownCategoryName_Ignored()
     {
-        var r = Call(new Request { Cmd = Cmd.Apply, Token = Token(), Categories = new[] { "Nope", "Phones" } });
+        var r = Call(new Request { Cmd = Cmd.Apply, Token = Token(), Profile = Dto(new[] { "Nope", "Phones" }) });
         Assert.True(r.Ok);
-        Assert.Equal(new[] { Category.Phones }, store.Current.Profile.Categories.ToArray());
+        Assert.Equal(new[] { Category.Phones }, profiles.Default.Categories.ToArray());
+    }
+
+    [Fact]
+    public void AfterPasswordReset_RestrictedUserCannotTakeOver()
+    {
+        roles.SetRole(Sid(1), Role.Admin);
+        Assert.Equal(Err.Forbidden, Call(new Request { Cmd = Cmd.Setup, NewPassword = "x" }, 2).Error);
+        Assert.False(gate.IsSet);
+        Assert.True(Call(new Request { Cmd = Cmd.Setup, NewPassword = "x" }, 1).Ok);
+    }
+
+    [Fact]
+    public void ActiveAdmin_IsExempt()
+    {
+        roles.SetRole(Sid(9), Role.Admin);
+        Call(new Request { Cmd = Cmd.Activate, Token = Token(9) }, 9);
+        Assert.True(store.Current.Active);
+        Assert.False(engine.IsActive);
+        Assert.Empty(Call(new Request { Cmd = Cmd.Status }, 9).Status.Profile.Categories);
+    }
+
+    [Fact]
+    public void RestrictedUser_ContinuesWithoutPassword_AdminDoesNot()
+    {
+        gate.Set("pw"); roles.SetRole(Sid(1), Role.Admin); roles.SetRole(Sid(3), Role.Blocked);
+        locks.Lock(1); locks.Lock(2); locks.Lock(3);
+        Assert.True(Call(new Request { Cmd = Cmd.Unlock }, 2).Ok);
+        Assert.False(Call(new Request { Cmd = Cmd.Unlock }, 1).Ok);
+        Assert.Equal(Err.Forbidden, Call(new Request { Cmd = Cmd.Unlock }, 3).Error);
+        Assert.False(locks.IsLocked(2)); Assert.True(locks.IsLocked(1)); Assert.True(locks.IsLocked(3));
     }
 
     [Fact]
@@ -188,12 +224,10 @@ public class CommandHandlerTests
     }
 
     [Fact]
-    public void PrepareKey_WhileActive_Rejected_WhilePassive_SavesKey()
+    public void PrepareKey_AllowedForAdmin_SavesKey()
     {
         var t = Token();
         Call(new Request { Cmd = Cmd.Activate, Token = t });
-        Assert.Equal(Err.Active, Call(new Request { Cmd = Cmd.PrepareKey, Token = t, Drive = "E:" }).Error);
-        Call(new Request { Cmd = Cmd.Deactivate, Password = "pw" });
         Assert.True(Call(new Request { Cmd = Cmd.PrepareKey, Token = t, Drive = "E:" }).Ok);
         Assert.Equal(@"USB\VID_1&PID_2\SER", store.Current.UsbKeyDevice);
         Assert.True(Call(new Request { Cmd = Cmd.Status }).Status.UsbKeyConfigured);
@@ -246,8 +280,8 @@ public class CommandHandlerTests
     [Fact]
     public void Json_RoundTripsRequest()
     {
-        var r = Json.Read<Request>(Json.Write(new Request { Cmd = Cmd.Apply, Categories = new[] { "CdDvd" }, Devices = new[] { @"USB\A&B" } }));
-        Assert.Equal(Cmd.Apply, r.Cmd); Assert.Equal(@"USB\A&B", r.Devices[0]);
+        var r = Json.Read<Request>(Json.Write(new Request { Cmd = Cmd.Apply, Profile = Dto(new[] { "CdDvd" }, @"USB\A&B") }));
+        Assert.Equal(Cmd.Apply, r.Cmd); Assert.Equal(@"USB\A&B", r.Profile.Devices[0]);
     }
 
     [Fact]
@@ -380,7 +414,7 @@ public class DeactivateOrderingTests
         var engine = new ShieldEngine(probe, new FakeServices(), new FakeDevices(), log);
         var gate = new PasswordGate(probe, log, () => System.DateTime.Now);
         var store = new ConfigStore(probe);
-        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), new RoleStore(inner), s => "S-1-5-21-" + s, new FakeUserManager(), new ViolationFeed(() => System.DateTime.Now), () => System.DateTime.Now);
+        var h = new CommandHandler(engine, gate, store, new FakeDevices(), log, new SessionLocks(), new FakeUsb(), new RoleStore(inner), s => "S-1-5-21-" + s, new FakeUserManager(), new ViolationFeed(() => System.DateTime.Now), new ProfileStore(inner), () => "S-1-5-21-9", () => System.DateTime.Now);
         var token = h.Handle(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }, 1, null).Token;
         h.Handle(new Request { Cmd = Cmd.Activate, Token = token }, 1, null);
         Assert.True(engine.IsActive);

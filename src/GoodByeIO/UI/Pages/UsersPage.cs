@@ -92,10 +92,11 @@ namespace GoodByeIO.UI
         async void DeleteUser(UserDto u)
         {
             if (MessageBox.Show(Shell, Strings.T("users.delete.confirm", u.Name), "GoodByeIO", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            Shell.Overlay.Begin("overlay.deleting");
             var r = await Svc.CallAsync(new Request { Cmd = Cmd.DeleteUser, Sid = u.Sid });
-            if (IsDisposed || Shell.HandleAuthError(r)) return;
-            if (!r.Ok) MessageBox.Show(Shell, Svc.ErrorText(r), "GoodByeIO");
-            OnShown();
+            if (IsDisposed) return;
+            if (r.Error == Err.Auth) { Shell.Overlay.Finish(false, Strings.T("err.auth"), () => Shell.Reset(new UnlockPage())); return; }
+            Shell.Overlay.Finish(r.Ok, r.Ok ? Strings.T("overlay.success.delete") : Svc.ErrorText(r), OnShown);
         }
     }
 
@@ -112,7 +113,7 @@ namespace GoodByeIO.UI
             var pw = Add(new TextField(Strings.T("users.newpass"), true));
             AddText(Strings.T("users.role"), 9f, true, null, 4);
             var role = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.Ui(10f), Height = 30 };
-            role.Items.AddRange(new[] { Strings.T("role.Blocked"), Strings.T("role.Viewer"), Strings.T("role.Admin") });
+            role.Items.AddRange(new[] { Strings.T("role.Viewer"), Strings.T("role.Blocked"), Strings.T("role.Admin") });
             role.SelectedIndex = 0;
             Add(role, 10);
             var err = AddError();
@@ -121,11 +122,11 @@ namespace GoodByeIO.UI
             {
                 err.Text = "";
                 if (name.Text.Trim().Length == 0 || pw.Text.Length == 0) { err.Text = Strings.T("err.empty"); return; }
-                btn.Enabled = false;
-                var rn = role.SelectedIndex == 2 ? "Admin" : role.SelectedIndex == 1 ? "Viewer" : "Blocked";
+                btn.Enabled = false; btn.Text = Strings.T("users.creating");
+                var rn = role.SelectedIndex == 2 ? "Admin" : role.SelectedIndex == 1 ? "Blocked" : "Viewer";
                 var r = await Svc.CallAsync(new Request { Cmd = Cmd.CreateUser, Name = name.Text.Trim(), NewPassword = pw.Text, RoleName = rn });
                 if (IsDisposed) return;
-                btn.Enabled = true;
+                btn.Enabled = true; btn.Text = Strings.T("users.add");
                 if (!r.Ok && !Shell.HandleAuthError(r)) { err.Text = Svc.ErrorText(r); return; }
                 Shell.GoBack();
             };

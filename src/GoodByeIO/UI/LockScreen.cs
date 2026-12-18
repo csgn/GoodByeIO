@@ -94,7 +94,7 @@ namespace GoodByeIO.UI
             const int W = 380;
             int x = (Width - W) / 2, y = Height / 2 - 230;
             var logo = new LogoBox { Location = new Point((Width - 72) / 2, y), Size = new Size(72, 82) };
-            var title = Center(Strings.T("lock.title"), 18f, true, Color.White, y + 100, 40);
+            var title = Center(Strings.T(_role == "Viewer" ? "info.title" : "lock.title"), 18f, true, Color.White, y + 100, 40);
             var user = Center(Strings.T("lock.user", Environment.UserName), 10f, false, Color.FromArgb(148, 163, 184), y + 142, 24);
             Controls.AddRange(new Control[] { logo, title, user });
 
@@ -126,15 +126,35 @@ namespace GoodByeIO.UI
             unlock.Click += (s, e) => Unlock();
             _pw.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Unlock(); } };
             forgot.Click += (s, e) => { _unlockPanel.Visible = false; _recoverPanel.Visible = true; _err.Text = ""; _key.Box.Focus(); };
-            if (_role == "Viewer") forgot.Visible = false;
             if (_role == "Blocked")
             {
                 _pw.Visible = false; unlock.Visible = false; forgot.Visible = false;
                 var managed = new TextLabel(Strings.T("lock.managed"), 11f, false, Color.FromArgb(203, 213, 225)) { TextAlign = ContentAlignment.MiddleCenter, Location = new Point(0, 44) };
                 managed.Fit(W); _unlockPanel.Controls.Add(managed);
             }
+            if (_role == "Viewer") ShowInfo(x, y, W, hint);
             back.Click += (s, e) => { _recoverPanel.Visible = false; _unlockPanel.Visible = true; _err.Text = ""; _pw.Box.Focus(); };
             reset.Click += (s, e) => Recover();
+        }
+
+        // Kisitli kullanici: parola yok; neler acik/kapali gosterilir ve "Devam et" ile masaustune gecilir.
+        async void ShowInfo(int x, int y, int w, Label hint)
+        {
+            _unlockPanel.Visible = false; hint.Visible = false;
+            var body = new TextBox { Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, ScrollBars = ScrollBars.Vertical, TabStop = false,
+                Font = Theme.Ui(10.5f), BackColor = Color.FromArgb(30, 41, 59), ForeColor = Color.White,
+                Bounds = new Rectangle(x, y + 180, w, Math.Max(160, Height - (y + 180) - 150)) };
+            var go = new FlatButton { Text = Strings.T("info.continue"), Bounds = new Rectangle(x, body.Bottom + 12, w, 42) };
+            go.Click += async (s, e) =>
+            {
+                var r = await Svc.CallAsync(new Request { Cmd = Cmd.Unlock });
+                if (AllowClose) return;
+                if (r.Ok) _owner.Close(); else _err.Text = Svc.ErrorText(r);
+            };
+            Controls.Add(body); Controls.Add(go);
+            _err.Top = go.Bottom + 6;
+            var st = await Svc.CallAsync(new Request { Cmd = Cmd.Status });
+            if (!AllowClose && st.Ok) { body.Text = InfoText.Build(st.Status.Profile); body.SelectionLength = 0; }
         }
 
         void Power(string flag)

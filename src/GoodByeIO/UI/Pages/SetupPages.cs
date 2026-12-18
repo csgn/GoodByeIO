@@ -31,7 +31,8 @@ namespace GoodByeIO.UI
             else
             {
                 Shell.ProtectionActive = r.Status.Active;
-                Shell.Reset(r.Status.PasswordSet ? (Page)new UnlockPage() : new CreatePasswordPage());
+                bool restricted = r.Status.Role != null && r.Status.Role != "Admin";
+                Shell.Reset(restricted ? new InfoPage() : r.Status.PasswordSet ? (Page)new UnlockPage() : new CreatePasswordPage());
             }
         }
     }

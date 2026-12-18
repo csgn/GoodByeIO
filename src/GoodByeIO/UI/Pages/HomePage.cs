@@ -57,7 +57,7 @@ namespace GoodByeIO.UI
             switch (c)
             {
                 case Category.CdDvd: return Glyph.Disc; case Category.Phones: return Glyph.Phone; case Category.Printers: return Glyph.Printer;
-                case Category.Network: return Glyph.Network; case Category.Bluetooth: return Glyph.Bluetooth; case Category.Camera: return Glyph.Camera; case Category.Audio: return Glyph.Audio; case Category.Screenshot: return Glyph.Screenshot;
+                case Category.Network: return Glyph.Network; case Category.Bluetooth: return Glyph.Bluetooth; case Category.Camera: return Glyph.Camera; case Category.Audio: case Category.Microphone: return Glyph.Audio; case Category.Screenshot: return Glyph.Screenshot;
                 default: return Glyph.Usb;
             }
         }
@@ -132,26 +132,31 @@ namespace GoodByeIO.UI
         }
     }
 
-    /// <summary>Ana sayfa: aktif/pasif, gruplar, cihazlar, bekleyen degisiklikler.</summary>
+    /// <summary>Yonetici ana sayfasi: koruma anahtari, kullanici secici ve secilen kullanicinin kisitlamalari.</summary>
     public class HomePage : Page
     {
+        class Target
+        {
+            public string Sid, Name;
+            public override string ToString() { return Name; }
+        }
+
         public override bool Authenticated { get { return true; } }
 
         readonly HeroToggle _hero = new HeroToggle();
+        readonly ComboBox _user = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
         readonly FlowLayoutPanel _list = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background };
-        readonly Panel _top = new Panel { Height = 200, BackColor = Theme.Background };
+        readonly Panel _top = new Panel { Height = 214, BackColor = Theme.Background };
         readonly Panel _pending = new Panel { Height = 68, BackColor = Theme.Header, Visible = false };
         readonly Label _pendingText = new Label();
         readonly Dictionary<Category, GroupCard> _cards = new Dictionary<Category, GroupCard>();
+        readonly TextLabel _appsSub, _foldersSub, _drivesSub;
+        readonly ToggleSwitch _shell = new ToggleSwitch();
         StatusDto _status;
         DeviceDto[] _devices = new DeviceDto[0];
-        readonly Panel _banner = new Panel { Dock = DockStyle.Top, Height = 0, BackColor = Color.FromArgb(254, 249, 231), Visible = false };
-        readonly Label _bannerText = new Label();
-        readonly Panel _viewerBar = new Panel();
-        bool Viewer { get { return _status != null && _status.Role != null && _status.Role != "Admin"; } }
-        SortedSet<Category> _savedCats = new SortedSet<Category>(), _stagedCats = new SortedSet<Category>();
-        HashSet<string> _savedDevs = new HashSet<string>(StringComparer.OrdinalIgnoreCase), _stagedDevs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        bool _loaded;
+        ProfileDraft _saved = new ProfileDraft(), _staged = new ProfileDraft();
+        string _sid = "default";
+        bool _loaded, _binding;
 
         public HomePage()
         {
@@ -159,40 +164,52 @@ namespace GoodByeIO.UI
             _list.Padding = new Padding(Pad, 0, 0, 12);
             _hero.Location = new Point(Pad, 16);
             _hero.Click += (s, e) => ToggleProtection();
-            var head = new TextLabel(Strings.T("home.groups"), 10.5f, true) { Location = new Point(Pad, 150), Size = new Size(ContentWidth, 22) };
-            var hint = new TextLabel(Strings.T("home.groups.hint"), 8.5f, false, Theme.Muted) { Location = new Point(Pad, 172), Size = new Size(ContentWidth, 20) };
-            _top.Controls.AddRange(new Control[] { _hero, head, hint });
+            var who = new TextLabel(Strings.T("home.user"), 9f, true) { Location = new Point(Pad, 148), Size = new Size(ContentWidth, 20) };
+            _user.Font = Theme.Ui(10f); _user.SetBounds(Pad, 172, ContentWidth, 30);
+            _user.SelectedIndexChanged += (s, e) =>
+            {
+                if (_binding) return;
+                _sid = ((Target)_user.SelectedItem).Sid; _loaded = false; LoadProfile();
+            };
+            _top.Controls.AddRange(new Control[] { _hero, who, _user });
 
             _pendingText.SetBounds(Pad, 0, 150, 68); _pendingText.ForeColor = Color.White; _pendingText.Font = Theme.Ui(9.5f, true);
             _pendingText.TextAlign = ContentAlignment.MiddleLeft; _pendingText.BackColor = Color.Transparent;
             var discard = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("home.discard") };
             var apply = new FlatButton { Kind = ButtonKind.Primary, Text = Strings.T("home.apply"), Icon = Glyph.Check };
             discard.SetBounds(FlyoutForm.W - Pad - 200, 16, 90, 36); apply.SetBounds(FlyoutForm.W - Pad - 104, 16, 104, 36);
-            discard.Click += (s, e) => { _stagedCats = new SortedSet<Category>(_savedCats); _stagedDevs = new HashSet<string>(_savedDevs, StringComparer.OrdinalIgnoreCase); Bind(); };
+            discard.Click += (s, e) => { _staged = ProfileDraft.From(_saved.ToDto()); Bind(); };
             apply.Click += (s, e) => ApplyChanges();
             _pending.Controls.AddRange(new Control[] { _pendingText, discard, apply });
 
             int cardW = FlyoutForm.W - Pad * 2 - SystemInformation.VerticalScrollBarWidth + 4;
+            _appsSub = PickRow(cardW, Glyph.Document, "pick.Apps", PickKind.Apps);
+            _foldersSub = PickRow(cardW, Glyph.Folder, "pick.Folders", PickKind.Folders);
+            _drivesSub = PickRow(cardW, Glyph.Disc, "pick.Drives", PickKind.Drives);
+            _shell.CheckedChanged += (s, e) => { if (_binding) return; _staged.AllowShell = _shell.Checked; BeginInvoke((Action)Bind); };
+            var shellRow = new SettingRow(Glyph.Key, Strings.T("home.shell"), Strings.T("home.shell.sub"), _shell, cardW) { Margin = new Padding(0, 0, 0, 14) };
+            _list.Controls.Add(shellRow);
+            _list.Controls.Add(new TextLabel(Strings.T("home.groups"), 10.5f, true) { Size = new Size(cardW, 24), Margin = new Padding(0, 0, 0, 6) });
+
             foreach (var c in Profile.AllCategories)
             {
                 var card = new GroupCard(c, cardW) { Margin = new Padding(0, 0, 0, 10) };
-                card.GroupToggled += (cat, on) => { if (on) _stagedCats.Add(cat); else _stagedCats.Remove(cat); BeginInvoke((Action)Bind); };
-                card.DeviceToggled += (id, on) => { if (on) _stagedDevs.Add(id); else _stagedDevs.Remove(id); BeginInvoke((Action)Bind); };
+                card.GroupToggled += (cat, on) => { if (on) _staged.Categories.Add(cat.ToString()); else _staged.Categories.Remove(cat.ToString()); BeginInvoke((Action)Bind); };
+                card.DeviceToggled += (id, on) => { if (on) _staged.Devices.Add(id); else _staged.Devices.Remove(id); BeginInvoke((Action)Bind); };
                 _cards[c] = card; _list.Controls.Add(card);
             }
             _list.Controls.Add(ProtectedCard(cardW));
 
-            _viewerBar.Dock = DockStyle.Bottom; _viewerBar.Height = 0; _viewerBar.Visible = false; _viewerBar.BackColor = Theme.Surface;
-            var vdiag = new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("home.viewonly.diag"), Icon = Glyph.Document, Width = 150, Location = new Point(Pad, 8), Height = 36 };
-            var vabout = new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("home.viewonly.about"), Icon = Glyph.Info, Width = 150, Location = new Point(Pad + 160, 8), Height = 36 };
-            vdiag.Click += (s, e) => Shell.Navigate(new DiagnosticsPage());
-            vabout.Click += (s, e) => Shell.Navigate(new AboutPage(_status != null ? _status.Version : null));
-            _viewerBar.Controls.AddRange(new Control[] { vdiag, vabout });
-            _bannerText.Dock = DockStyle.Fill; _bannerText.TextAlign = ContentAlignment.MiddleCenter; _bannerText.Font = Theme.Ui(9f, true);
-            _bannerText.ForeColor = Color.FromArgb(146, 64, 14); _bannerText.Text = Strings.T("role.readonly.banner");
-            _banner.Controls.Add(_bannerText);
-            Controls.Add(_list); Controls.Add(_banner); Controls.Add(_top); Controls.Add(_pending); Controls.Add(_viewerBar);
+            Controls.Add(_list); Controls.Add(_top); Controls.Add(_pending);
             _list.BringToFront();
+        }
+
+        TextLabel PickRow(int width, Glyph glyph, string titleKey, PickKind kind)
+        {
+            var row = new SettingRow(glyph, Strings.T(titleKey), " ", null, width, () => Shell.Navigate(new PickPage(kind, _staged))) { Margin = new Padding(0, 0, 0, 8) };
+            var sub = row.Controls.OfType<TextLabel>().Last();
+            _list.Controls.Add(row);
+            return sub;
         }
 
         Card ProtectedCard(int width)
@@ -215,16 +232,31 @@ namespace GoodByeIO.UI
             if (IsDisposed) return;
             if (!st.Ok) { Shell.Reset(new LoadingPage()); return; }
             _status = st.Status;
-            var cats = new SortedSet<Category>(_status.Categories.Select(x => (Category)Enum.Parse(typeof(Category), x)));
-            var devs = new HashSet<string>(_status.Devices ?? new string[0], StringComparer.OrdinalIgnoreCase);
-            if (!_loaded || !HasPending()) { _stagedCats = new SortedSet<Category>(cats); _stagedDevs = new HashSet<string>(devs, StringComparer.OrdinalIgnoreCase); }
-            _savedCats = cats; _savedDevs = devs; _loaded = true;
             Shell.ProtectionActive = _status.Active; Shell.App.SetActive(_status.Active);
-            Shell.SetViewer(Viewer);
-            _banner.Visible = Viewer; _banner.Height = Viewer ? 34 : 0;
-            _hero.Enabled = !Viewer; _list.Enabled = !Viewer;
-            _viewerBar.Visible = Viewer; _viewerBar.Height = Viewer ? 52 : 0;
             Shell.UpdateChrome();
+
+            var users = await Svc.CallAsync(new Request { Cmd = Cmd.Users });
+            if (IsDisposed || Shell.HandleAuthError(users)) return;
+            _binding = true;
+            _user.Items.Clear();
+            _user.Items.Add(new Target { Sid = "default", Name = Strings.T("home.user.default") });
+            foreach (var u in (users.Users ?? new UserDto[0]).Where(u => u.Role != "Admin" && !u.Disabled))
+                _user.Items.Add(new Target { Sid = u.Sid, Name = u.Name });
+            var current = _user.Items.Cast<Target>().FirstOrDefault(t => t.Sid == _sid) ?? (Target)_user.Items[0];
+            _sid = current.Sid; _user.SelectedItem = current;
+            _binding = false;
+            LoadProfile();
+        }
+
+        async void LoadProfile()
+        {
+            var sid = _sid;
+            var r = await Svc.CallAsync(new Request { Cmd = Cmd.GetProfile, Sid = sid });
+            if (IsDisposed || Shell.HandleAuthError(r) || !r.Ok || sid != _sid) return;
+            var saved = ProfileDraft.From(r.Profile);
+            // Alt sayfadan donuste bekleyen degisiklikler korunur.
+            if (!_loaded || _staged.Changes(_saved) == 0) _staged = ProfileDraft.From(r.Profile);
+            _saved = saved; _loaded = true;
             ReloadDevices();
         }
 
@@ -237,50 +269,38 @@ namespace GoodByeIO.UI
             Bind();
         }
 
-        bool HasPending() { return Pending() > 0; }
-
-        int Pending()
-        {
-            return _stagedCats.Count(c => !_savedCats.Contains(c)) + _savedCats.Count(c => !_stagedCats.Contains(c))
-                 + _stagedDevs.Count(d => !_savedDevs.Contains(d)) + _savedDevs.Count(d => !_stagedDevs.Contains(d));
-        }
-
         void Bind()
         {
             if (_status == null) return;
+            _binding = true;
             _hero.Active = _status.Active; _hero.Invalidate();
             _list.SuspendLayout();
             foreach (var kv in _cards)
             {
                 var devs = _devices.Where(d => !d.IsHid && d.Category == kv.Key.ToString()).ToList();
-                bool on = _stagedCats.Contains(kv.Key);
-                kv.Value.Bind(on, on != _savedCats.Contains(kv.Key), _status.Active, devs, _stagedDevs, _savedDevs, _status.DeviceControlSupported);
+                bool on = _staged.Categories.Contains(kv.Key.ToString());
+                kv.Value.Bind(on, on != _saved.Categories.Contains(kv.Key.ToString()), _status.Active, devs, _staged.Devices, _saved.Devices, _status.DeviceControlSupported);
             }
+            _appsSub.Text = _staged.Apps.Count == 0 ? Strings.T("info.all") : Strings.T("home.selected", _staged.Apps.Count);
+            _foldersSub.Text = _staged.Folders.Count == 0 ? Strings.T("info.all") : string.Join(", ", _staged.Folders.Select(InfoText.FolderName));
+            _drivesSub.Text = _staged.Drives.Count == 0 ? Strings.T("info.none") : string.Join(", ", _staged.Drives.Select(d => d + ":"));
+            _shell.SetChecked(_staged.AllowShell, false);
             _list.ResumeLayout();
-            int n = Pending();
+            int n = _staged.Changes(_saved);
             _pending.Visible = n > 0;
             _pendingText.Text = Strings.T("home.pending", n);
-        }
-
-        Request ProfileRequest(string cmd)
-        {
-            return new Request { Cmd = cmd, Categories = _stagedCats.Select(x => x.ToString()).ToArray(), Devices = _stagedDevs.ToArray() };
+            _binding = false;
         }
 
         async void ApplyChanges()
         {
-            if (!_status.Active)
-            {
-                var r0 = await Svc.CallAsync(ProfileRequest(Cmd.Apply));
-                if (IsDisposed || Shell.HandleAuthError(r0)) return;
-                Reload();
-                return;
-            }
+            var req = new Request { Cmd = Cmd.Apply, Sid = _sid, Profile = _staged.ToDto() };
             Shell.Overlay.Begin("overlay.applying");
-            var r = await Svc.CallAsync(ProfileRequest(Cmd.Apply), Shell, p => Shell.Overlay.Step(p.Progress));
+            var r = await Svc.CallAsync(req, Shell, p => Shell.Overlay.Step(p.Progress));
             if (IsDisposed) return;
             if (r.Error == Err.Auth) { Shell.Overlay.Finish(false, Strings.T("err.auth"), () => Shell.Reset(new UnlockPage())); return; }
-            Shell.Overlay.Finish(r.Ok, r.Ok ? Strings.T("overlay.success.apply") + "\n" + Strings.T("overlay.replug") : PartialText(r), Reload);
+            _loaded = !r.Ok && r.Error != Err.Partial;
+            Shell.Overlay.Finish(r.Ok, r.Ok ? Strings.T("overlay.success.apply") : PartialText(r), Reload);
         }
 
         static string PartialText(Response r)
@@ -290,7 +310,7 @@ namespace GoodByeIO.UI
 
         async void ToggleProtection()
         {
-            if (_status == null || Shell.Overlay.Visible || Viewer) return;
+            if (_status == null || Shell.Overlay.Visible) return;
             if (_status.Active)
             {
                 string pw = null;
@@ -304,10 +324,10 @@ namespace GoodByeIO.UI
             else
             {
                 Shell.Overlay.Begin("overlay.activating");
-                var r = await Svc.CallAsync(ProfileRequest(Cmd.Activate), Shell, p => Shell.Overlay.Step(p.Progress));
+                var r = await Svc.CallAsync(new Request { Cmd = Cmd.Activate }, Shell, p => Shell.Overlay.Step(p.Progress));
                 if (IsDisposed) return;
                 if (r.Error == Err.Auth) { Shell.Overlay.Finish(false, Strings.T("err.auth"), () => Shell.Reset(new UnlockPage())); return; }
-                Shell.Overlay.Finish(r.Ok, r.Ok ? Strings.T("overlay.success.on") + "\n" + Strings.T("overlay.replug") : PartialText(r), Reload);
+                Shell.Overlay.Finish(r.Ok, r.Ok ? Strings.T("overlay.success.on") + "\n" + Strings.T("home.admin.exempt") : PartialText(r), Reload);
             }
         }
     }

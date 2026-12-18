@@ -13,7 +13,8 @@ namespace GoodByeIO.Ipc
             ChangePassword = "changepw", RegenRecovery = "regenrecovery", Drives = "drives",
             PrepareKey = "preparekey", RemoveKey = "removekey", Uninstall = "uninstall",
             Users = "users", CreateUser = "createuser", DeleteUser = "deleteuser", SetRole = "setrole",
-            StopService = "stopservice", Update = "update";
+            StopService = "stopservice", Update = "update", GetProfile = "getprofile", Apps = "apps",
+            CreateMaster = "createmaster", InspectConfig = "inspectconfig", ImportConfig = "importconfig";
     }
 
     public static class Err
@@ -35,8 +36,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public bool PasswordSet;
         [DataMember] public bool HasRecovery;
         [DataMember] public bool SessionLocked;
-        [DataMember] public string[] Categories;
-        [DataMember] public string[] Devices;
+        [DataMember] public ProfileDto Profile; // cagiran kullaniciya uygulanan kisitlamalar
         [DataMember] public SettingsDto Settings;
         [DataMember] public bool DeviceControlSupported;
         [DataMember] public bool UsbKeyConfigured;
@@ -46,6 +46,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public bool Monitoring;
         [DataMember] public int ViolationId;
         [DataMember] public string ViolationKind;
+        [DataMember] public string ActiveSid;
     }
 
     [DataContract] public class DeviceDto
@@ -90,6 +91,28 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Size;
     }
 
+    [DataContract] public class ProfileDto
+    {
+        [DataMember] public string[] Categories;
+        [DataMember] public string[] Devices;
+        [DataMember] public string[] Apps;
+        [DataMember] public string[] Folders;
+        [DataMember] public string[] Drives;
+        [DataMember] public bool AllowShell;
+    }
+
+    [DataContract] public class AppDto
+    {
+        [DataMember] public string Name;
+        [DataMember] public string Path;
+    }
+
+    [DataContract] public class NewUserDto
+    {
+        [DataMember] public string Name;
+        [DataMember] public string Password;
+    }
+
     [DataContract] public class Request
     {
         [DataMember] public string Cmd;
@@ -97,8 +120,8 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Password;
         [DataMember] public string NewPassword;
         [DataMember] public string RecoveryKey;
-        [DataMember] public string[] Categories;
-        [DataMember] public string[] Devices;
+        [DataMember] public ProfileDto Profile;
+        [DataMember] public NewUserDto[] NewUsers;
         [DataMember] public SettingsDto Settings;
         [DataMember] public string Drive;
         [DataMember] public string Name;
@@ -122,6 +145,8 @@ namespace GoodByeIO.Ipc
         [DataMember] public DriveDto[] Drives;
         [DataMember] public UserDto[] Users;
         [DataMember] public string Sid;
+        [DataMember] public ProfileDto Profile;
+        [DataMember] public AppDto[] Apps;
 
         public static Response Fail(string err) { return new Response { Ok = false, Error = err }; }
         public static Response Success() { return new Response { Ok = true }; }

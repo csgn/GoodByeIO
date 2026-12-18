@@ -16,6 +16,10 @@ namespace GoodByeIO.Service
         volatile bool _busy;
         DateTime _lastAttempt = DateTime.MinValue;
         bool _wasPresent;
+        bool _armed = true;
+
+        /// <summary>Yeni hazirlanan anahtar takiliyken tetiklenmesin: once cikarilip yeniden takilmali.</summary>
+        public void Disarm() { _armed = false; }
         public Action Verified;
 
         public UsbKeyManager(ShieldEngine e, ConfigStore store, SessionLocks locks, PnpDeviceControl pnp, Logger log)
@@ -32,10 +36,13 @@ namespace GoodByeIO.Service
             var res = new List<DriveDto>();
             try
             {
-                using (var disks = new ManagementObjectSearcher("SELECT DeviceID, PNPDeviceID, Size FROM Win32_DiskDrive WHERE InterfaceType='USB'"))
+                using (var disks = new ManagementObjectSearcher("SELECT DeviceID, PNPDeviceID, InterfaceType, Size FROM Win32_DiskDrive"))
                     foreach (ManagementObject d in disks.Get())
                     {
-                        var parent = Win32.ParentDeviceId(d["PNPDeviceID"] as string) ?? (d["PNPDeviceID"] as string);
+                        var pnpId = d["PNPDeviceID"] as string;
+                        var up = Win32.ParentDeviceId(pnpId);
+                        if (!UsbDisk.IsUsb(d["InterfaceType"] as string, pnpId, up)) continue;
+                        var parent = up ?? pnpId;
                         var size = d["Size"] == null ? "" : (Convert.ToDouble(d["Size"]) / 1e9).ToString("0.#") + " GB";
                         using (var parts = new ManagementObjectSearcher("ASSOCIATORS OF {Win32_DiskDrive.DeviceID='" + Esc((string)d["DeviceID"]) + "'} WHERE AssocClass=Win32_DiskDriveToDiskPartition"))
                             foreach (ManagementObject p in parts.Get())
@@ -60,6 +67,7 @@ namespace GoodByeIO.Service
                 File.WriteAllText(path, UsbKeyFile.Build(out hash));
                 File.SetAttributes(path, FileAttributes.Hidden | FileAttributes.ReadOnly);
                 deviceId = drive.DeviceId;
+                Disarm();
                 return true;
             }
             catch (Exception ex) { _log.Error("USB key write failed: " + ex.Message); hash = null; return false; }
@@ -71,7 +79,8 @@ namespace GoodByeIO.Service
             var cfg = _store.Current;
             if (_busy || cfg.UsbKeyDevice == null || cfg.UsbKeyHash == null || !(cfg.Active || _locks.Any)) return;
             bool present = _pnp.IsPresent(cfg.UsbKeyDevice);
-            if (!present) { _wasPresent = false; return; }
+            if (!present) { _wasPresent = false; _armed = true; return; }
+            if (!_armed) return;
             if (_wasPresent && (DateTime.UtcNow - _lastAttempt).TotalSeconds < 60) return;
             _wasPresent = true; _lastAttempt = DateTime.UtcNow; _busy = true;
             new Thread(() => { try { TryUnlock(cfg); } finally { _busy = false; } }) { IsBackground = true }.Start();

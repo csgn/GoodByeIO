@@ -48,6 +48,20 @@ namespace GoodByeIO.Native
         [DllImport("kernel32.dll", SetLastError = true)] public static extern uint WaitForSingleObject(IntPtr h, uint ms);
         [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
 
+        [DllImport("kernel32.dll")] public static extern uint WTSGetActiveConsoleSessionId();
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
+
+        /// <summary>Surecin tam exe yolu (alinamazsa null).</summary>
+        public static string ProcessPath(int pid)
+        {
+            var h = OpenProcess(0x1000 /*QUERY_LIMITED_INFORMATION*/, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try { var sb = new StringBuilder(1024); int n = sb.Capacity; return QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : null; }
+            finally { CloseHandle(h); }
+        }
+
         // --- device tree ---
         [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] public static extern int CM_Locate_DevNode(out uint devInst, string deviceId, int flags);
         [DllImport("cfgmgr32.dll")] public static extern int CM_Get_Parent(out uint parent, uint devInst, int flags);

@@ -9,6 +9,7 @@ namespace GoodByeIO.Service
     {
         IReadOnlyList<DriveDto> ListDrives();
         bool Prepare(string letter, out string deviceId, out string hash);
+        void Disarm();
     }
 
     /// <summary>USB kurtarma anahtari dosya bicimi: baslik + 32 bayt gizli (base64). Serviste sadece SHA-256 saklanir.</summary>

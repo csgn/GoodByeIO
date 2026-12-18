@@ -14,6 +14,7 @@ namespace GoodByeIO.Service
         }
 
         Logger _log; ConfigStore _store; SessionManager _sessions; TamperWatcher _watcher; PipeServer _pipe; LockPolicy _policy; HardeningPolicy _hardening;
+        RestrictionEnforcer _enforcer; Action _syncActive;
         volatile bool _uninstalling, _relaxed;
 
         public GoodByeService()
@@ -38,8 +39,24 @@ namespace GoodByeIO.Service
             var usb = new UsbKeyManager(engine, _store, locks, pnp, _log);
             var roles = new RoleStore(reg);
             var feed = new ViolationFeed(() => DateTime.Now);
-            var handler = new CommandHandler(engine, gate, _store, pnp, _log, locks, usb, roles,
-                s => GoodByeIO.Native.Win32.SessionUserSid((uint)s), new UserManager(reg, _log), feed, () => DateTime.Now);
+            var profiles = new ProfileStore(reg);
+            if (!profiles.IsConfigured) profiles.Default = _store.Current.Profile; // v3 -> v4 tasima
+            var users = new UserManager(reg, _log);
+            Func<int, string> sidOf = s => GoodByeIO.Native.Win32.SessionUserSid((uint)s);
+            Func<string> activeSid = () => sidOf((int)GoodByeIO.Native.Win32.WTSGetActiveConsoleSessionId());
+            var catalog = new AppCatalogScanner(_log);
+            var exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            _enforcer = new RestrictionEnforcer(_store, profiles, roles, users, reg, catalog, _log, kind => feed.Report(kind), exe);
+            var handler = new CommandHandler(engine, gate, _store, pnp, _log, locks, usb, roles, sidOf, users, feed, profiles, activeSid, () => DateTime.Now);
+            handler.RestrictionsChanged += _enforcer.Reconcile;
+            handler.AppCatalog = catalog.List;
+            handler.Master = new MasterUsb(reg, usb, _store, profiles, roles, users, _log, exe);
+            _syncActive = () =>
+            {
+                if (!_store.Current.Active) return;
+                engine.Sync(profiles.Effective(activeSid(), roles));
+                _enforcer.Reconcile();
+            };
             usb.Verified = handler.OnUsbKeyVerified;
             handler.UninstallApproved += () => { _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); };
             handler.UsbUnlocked += () => { _relaxed = true; ServiceSecurity.Apply(false, _log); };
@@ -56,9 +73,11 @@ namespace GoodByeIO.Service
             };
             _store.Changed += () => { if (!_uninstalling && !_relaxed) ServiceSecurity.Apply(_store.Current.Tamper, _log); ApplyHardening(); };
 
-            _sessions = new SessionManager(_store, locks, _policy, _log, System.Reflection.Assembly.GetExecutingAssembly().Location);
+            _sessions = new SessionManager(_store, locks, _policy, _log, exe);
+            _sessions.RoleOfSession = s => { var sid = sidOf(s); return roles.IsConfigured && sid != null ? (Role?)roles.GetRole(sid) : null; };
             _watcher = new TamperWatcher(engine, _store, _log, () => usb.Busy || _uninstalling,
                 () => { usb.Tick(); if (_store.Current.Active && _store.Current.Tamper) { try { _hardening.Engage(); } catch { } } },
+                () => profiles.Effective(activeSid(), roles),
                 kind => feed.Report(kind));
             _pipe = new PipeServer(handler, _log);
             _pipe.Start();
@@ -70,9 +89,10 @@ namespace GoodByeIO.Service
                     var cfg = _store.Current;
                     ServiceSecurity.Apply(cfg.Tamper, _log);
                     ApplyHardening();
-                    if (cfg.Active) { _log.Info("Protection is active; enforcing profile."); engine.Sync(cfg.Profile); }
+                    if (cfg.Active) { _log.Info("Protection is active; enforcing profile."); _syncActive(); }
                     _sessions.OnServiceStart();
                     _watcher.Start();
+                    _enforcer.Start();
                 }
                 catch (Exception ex) { _log.Error("Startup failed: " + ex.Message); }
             }) { IsBackground = true }.Start();
@@ -85,17 +105,28 @@ namespace GoodByeIO.Service
                 switch (d.Reason)
                 {
                     case SessionChangeReason.SessionLogon:
+                        _sessions.OnLogon(d.SessionId, true); SyncLater(); break;
                     case SessionChangeReason.SessionUnlock:      // Windows kilidi acilinca kiosk modda tekrar kilitle
                     case SessionChangeReason.ConsoleConnect:
                     case SessionChangeReason.RemoteConnect:
-                        _sessions.OnLogon(d.SessionId); break;
+                        _sessions.OnLogon(d.SessionId, false); SyncLater(); break;
                     case SessionChangeReason.SessionLogoff:
                     case SessionChangeReason.ConsoleDisconnect:
                     case SessionChangeReason.RemoteDisconnect:
-                        _sessions.OnLogoff(d.SessionId); break;
+                        _sessions.OnLogoff(d.SessionId); SyncLater(); break;
                 }
             }
             catch (Exception ex) { _log.Error("Session change failed: " + ex.Message); }
+        }
+
+        // Aktif konsol kullanicisi degisti: onun profilini uygula (servis denetim is parcacigini bekletmeden).
+        void SyncLater()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { if (_syncActive != null) _syncActive(); }
+                catch (Exception ex) { _log.Error("Profile switch failed: " + ex.Message); }
+            });
         }
 
         protected override void OnStop() { Shutdown(); }
@@ -112,6 +143,7 @@ namespace GoodByeIO.Service
             try
             {
                 if (_sessions != null) _sessions.Stop();
+                if (_enforcer != null) _enforcer.Stop();
                 if (_watcher != null) _watcher.Stop();
                 if (_pipe != null) _pipe.Stop();
                 if (_policy != null) _policy.Release();

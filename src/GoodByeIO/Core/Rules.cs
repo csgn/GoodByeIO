@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace GoodByeIO.Core
 {
-    public enum Category { UsbStorage, CdDvd, Phones, Printers, Network, Bluetooth, Camera, Audio, Screenshot }
+    public enum Category { UsbStorage, CdDvd, Phones, Printers, Network, Bluetooth, Camera, Audio, Screenshot, Microphone }
 
     public class RegistryRule
     {
@@ -69,7 +69,7 @@ namespace GoodByeIO.Core
         };
 
         static readonly System.Collections.Generic.HashSet<Category> ClassBlockCats =
-            new System.Collections.Generic.HashSet<Category> { Category.Network, Category.Bluetooth, Category.Camera };
+            new System.Collections.Generic.HashSet<Category> { Category.Network, Category.Bluetooth, Category.Camera, Category.Microphone };
 
         /// <summary>Bu kategori, o sinifin tum (mevcut+gelecek) aygitlarini devre disi birakir.</summary>
         public static bool ClassBlock(Category c) { return ClassBlockCats.Contains(c); }

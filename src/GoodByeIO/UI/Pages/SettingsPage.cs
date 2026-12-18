@@ -123,7 +123,7 @@ namespace GoodByeIO.UI
             Row(new SettingRow(Glyph.Document, Strings.T("settings.diag"), Strings.T("settings.diag.sub"), null, RowW, () => Shell.Navigate(new DiagnosticsPage())));
 
             Section("settings.about");
-            Row(new SettingRow(Glyph.Info, "GoodByeIO", Strings.T("settings.version", _st.Version ?? "3.0.0"), null, RowW, () => Shell.Navigate(new AboutPage(_st.Version))));
+            Row(new SettingRow(Glyph.Info, "GoodByeIO", Strings.T("settings.version", _st.Version ?? "4.0.0"), null, RowW, () => Shell.Navigate(new AboutPage(_st.Version))));
             Row(new SettingRow(Glyph.Delete, Strings.T("settings.uninstall"), null, null, RowW, Uninstall, Theme.Danger));
 
             _list.ResumeLayout();
@@ -199,7 +199,7 @@ namespace GoodByeIO.UI
         public override bool Authenticated { get { return true; } }
         readonly ComboBox _drives = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.Ui(10f), FlatStyle = FlatStyle.Flat, Height = 32 };
         readonly Label _msg;
-        readonly FlatButton _prepare, _remove, _refresh;
+        readonly FlatButton _prepare, _remove, _refresh, _master;
         DriveDto[] _list = new DriveDto[0];
 
         public UsbKeyPage()
@@ -211,7 +211,9 @@ namespace GoodByeIO.UI
             Add(_drives, 8);
             _refresh = Add(new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("usb.refresh"), Icon = Glyph.Refresh }, 8);
             _prepare = Add(new FlatButton { Text = Strings.T("usb.prepare"), Icon = Glyph.Key, Height = 42 }, 8);
-            _remove = Add(new FlatButton { Kind = ButtonKind.Ghost, Text = Strings.T("usb.remove") }, 8);
+            _master = Add(new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("usb.master"), Icon = Glyph.Usb, Height = 42 }, 4);
+            AddText(Strings.T("usb.master.text"), 8.5f, false, Theme.Muted, 8);
+            _remove = Add(new FlatButton { Kind = ButtonKind.Ghost, Text = Strings.T("usb.remove"), Visible = false }, 8);
             _msg = AddError(); _msg.Height = 40;
             _refresh.Click += (s, e) => Load();
             _prepare.Click += async (s, e) =>
@@ -222,12 +224,25 @@ namespace GoodByeIO.UI
                 if (IsDisposed || Shell.HandleAuthError(r)) return;
                 _prepare.Enabled = true;
                 Show(r.Ok ? Strings.T("usb.done") : Svc.ErrorText(r), r.Ok);
+                if (r.Ok) _remove.Visible = true;
+            };
+            _master.Click += async (s, e) =>
+            {
+                if (_drives.SelectedIndex < 0 || _drives.SelectedIndex >= _list.Length) return;
+                _master.Enabled = false;
+                Show(Strings.T("usb.master.writing"), true);
+                var r = await Svc.CallAsync(new Request { Cmd = Cmd.CreateMaster, Drive = _list[_drives.SelectedIndex].Letter });
+                if (IsDisposed || Shell.HandleAuthError(r)) return;
+                _master.Enabled = true;
+                Show(r.Ok ? Strings.T("usb.master.done") : Svc.ErrorText(r), r.Ok);
+                if (r.Ok) _remove.Visible = true;
             };
             _remove.Click += async (s, e) =>
             {
                 var r = await Svc.CallAsync(new Request { Cmd = Cmd.RemoveKey });
                 if (IsDisposed || Shell.HandleAuthError(r)) return;
                 Show(r.Ok ? Strings.T("usb.removed") : Svc.ErrorText(r), r.Ok);
+                if (r.Ok) _remove.Visible = false;
             };
         }
 
@@ -238,20 +253,23 @@ namespace GoodByeIO.UI
 
         async void Load()
         {
+            var st = await Svc.CallAsync(new Request { Cmd = Cmd.Status });
+            if (IsDisposed) return;
+            _remove.Visible = st.Ok && st.Status.UsbKeyConfigured;
             var r = await Svc.CallAsync(new Request { Cmd = Cmd.Drives });
             if (IsDisposed || Shell.HandleAuthError(r)) return;
             _drives.Items.Clear();
             if (!r.Ok)
             {
                 _list = new DriveDto[0];
-                _prepare.Enabled = false;
-                Show(r.Error == Err.Active ? Strings.T("usb.passive") : Svc.ErrorText(r), false);
+                _prepare.Enabled = _master.Enabled = false;
+                Show(Svc.ErrorText(r), false);
                 return;
             }
             _list = r.Drives ?? new DriveDto[0];
             foreach (var d in _list) _drives.Items.Add(d.Letter + "  " + (string.IsNullOrEmpty(d.Label) ? "USB" : d.Label) + "  (" + d.Size + ")");
             if (_list.Length > 0) { _drives.SelectedIndex = 0; _msg.Text = ""; } else Show(Strings.T("usb.none"), false);
-            _prepare.Enabled = _list.Length > 0;
+            _prepare.Enabled = _master.Enabled = _list.Length > 0;
         }
     }
 

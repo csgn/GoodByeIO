@@ -10,13 +10,13 @@
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>3.1.0</Version>
-    <AssemblyVersion>3.1.0.0</AssemblyVersion>
-    <FileVersion>3.1.0.0</FileVersion>
+    <Version>4.0.0</Version>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <FileVersion>4.0.0.0</FileVersion>
     <Product>GoodByeIO</Product>
     <Company>GoodByeIO</Company>
     <AssemblyTitle>GoodByeIO</AssemblyTitle>
-    <Description>Blocks data ports (USB storage, CD/DVD, phones, printers) to prevent data leaks.</Description>
+    <Description>Per-user device, program and folder restrictions to protect a PC that others use.</Description>
     <Copyright>GoodByeIO</Copyright>
     <DebugType>none</DebugType>
   </PropertyGroup>

@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading;
 using System.Windows.Forms;
@@ -20,6 +23,8 @@ namespace GoodByeIO.UI
         KeyboardHook _ssHook;
         int _lastViolation;
         bool _monitorNotified;
+        readonly HashSet<string> _seenConfigs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string _offeredConfig;
 
         public TrayApp(EventWaitHandle showSignal, bool openNow)
         {
@@ -29,6 +34,7 @@ namespace GoodByeIO.UI
             _icon.Icon = Theme.TrayIcon(false);
             _icon.Visible = true;
             BuildMenu();
+            _icon.BalloonTipClicked += (s, e) => { if (_offeredConfig != null) { var p = _offeredConfig; _offeredConfig = null; new ImportForm(p).Show(); } };
             _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
             new Thread(() => { while (showSignal.WaitOne()) _ui.Post(_ => Open(), null); }) { IsBackground = true }.Start();
             _poll.Tick += (s, e) => Poll();
@@ -75,13 +81,41 @@ namespace GoodByeIO.UI
                 Notify(r.Status);
                 if (r.Status.Role != _role) { _role = r.Status.Role ?? "Admin"; BuildMenu(); }
                 if (r.Status.SessionLocked && !_lock.IsOpen) { _flyout.HideFlyout(); _lock.Open(r.Status.Role); }
+                if (_role == "Admin" && !r.Status.SessionLocked) await LookForMasterUsb();
             }
             finally { _polling = false; }
         }
 
+        // Takilan bellekte Master USB yapilandirmasi varsa yoneticiye yuklemeyi onerir.
+        async System.Threading.Tasks.Task LookForMasterUsb()
+        {
+            var found = await System.Threading.Tasks.Task.Run(() =>
+            {
+                var res = new List<string>();
+                var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+                foreach (var d in DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        if (d.Name.Equals(system, StringComparison.OrdinalIgnoreCase) || d.DriveType == DriveType.Network || !d.IsReady) continue;
+                        var path = Path.Combine(d.Name, MasterUsb.ConfigName);
+                        if (File.Exists(path)) res.Add(path);
+                    }
+                    catch { }
+                }
+                return res;
+            });
+            _seenConfigs.RemoveWhere(p => !found.Contains(p, StringComparer.OrdinalIgnoreCase));
+            var fresh = found.FirstOrDefault(p => !_seenConfigs.Contains(p));
+            if (fresh == null) return;
+            _seenConfigs.Add(fresh);
+            _offeredConfig = fresh;
+            _icon.ShowBalloonTip(8000, Strings.T("app.name"), Strings.T("notify.master"), ToolTipIcon.Info);
+        }
+
         void UpdateScreenshotHook(StatusDto st)
         {
-            bool want = st.Active && st.Categories != null && Array.IndexOf(st.Categories, "Screenshot") >= 0;
+            bool want = st.Active && st.Profile != null && st.Profile.Categories != null && Array.IndexOf(st.Profile.Categories, "Screenshot") >= 0;
             if (want && _ssHook == null) { try { _ssHook = new KeyboardHook(true); } catch { } }
             else if (!want && _ssHook != null) { _ssHook.Dispose(); _ssHook = null; }
         }
@@ -110,7 +144,7 @@ namespace GoodByeIO.UI
         {
             if (_lock.IsOpen) { _lock.Focus(); return; }
             if (_flyout.Visible) { _flyout.ShowAtTaskbar(); return; }
-            _flyout.Reset(new LoadingPage());
+            _flyout.Reset(_role == "Admin" ? (Page)new LoadingPage() : new InfoPage());
             _flyout.ShowAtTaskbar();
         }
 

@@ -19,6 +19,8 @@ namespace GoodByeIO.Core
             if (Eq(pnpClass, "Net")) return Category.Network;
             if (Eq(pnpClass, "Bluetooth") || Eq(pnpClass, "BluetoothRadio")) return Category.Bluetooth;
             if (Eq(pnpClass, "Camera") || Eq(pnpClass, "Image")) return Category.Camera;
+            // Ses uc noktalari: {0.0.1.x} = yakalama (mikrofon), {0.0.0.x} = calma.
+            if (Eq(pnpClass, "AudioEndpoint") && instanceId != null && instanceId.IndexOf("{0.0.1.", StringComparison.OrdinalIgnoreCase) >= 0) return Category.Microphone;
             return null;
         }
     }

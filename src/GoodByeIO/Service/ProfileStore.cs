@@ -5,32 +5,43 @@ using GoodByeIO.Core;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Kullanici (SID) basina engel profili. Atanmamis kullanici 'default' profiline duser.</summary>
+    /// <summary>Kullanici (SID) basina kisitlama profili. Atanmamis kullanici 'default' profiline duser.</summary>
     public class ProfileStore
     {
         public const string Path = @"SOFTWARE\GoodByeIO\Profiles";
         public const string DefaultSid = "default";
+        static readonly string[] Suffixes = { "|c", "|d", "|a", "|f", "|r", "|s" };
         readonly IRegistry _reg;
 
         public ProfileStore(IRegistry reg) { _reg = reg; }
 
-        static string CKey(string sid) { return sid + "|c"; }
-        static string DKey(string sid) { return sid + "|d"; }
-
-        bool Has(string sid) { return _reg.GetString(Path, CKey(sid)) != null || _reg.GetString(Path, DKey(sid)) != null; }
+        bool Has(string sid) { return Suffixes.Any(x => _reg.GetString(Path, sid + x) != null); }
 
         public Profile Get(string sid)
         {
-            if (sid != null && Has(sid)) return Parse(_reg.GetString(Path, CKey(sid)), _reg.GetString(Path, DKey(sid)));
-            if (sid != DefaultSid && Has(DefaultSid)) return Parse(_reg.GetString(Path, CKey(DefaultSid)), _reg.GetString(Path, DKey(DefaultSid)));
+            if (sid != null && Has(sid)) return Read(sid);
+            if (sid != DefaultSid && Has(DefaultSid)) return Read(DefaultSid);
             return Profile.Default();
+        }
+
+        /// <summary>Uygulanacak profil: yonetici kisitlamalardan muaftir.</summary>
+        public Profile Effective(string sid, RoleStore roles)
+        {
+            if (roles.IsConfigured && sid != null && roles.GetRole(sid) == Role.Admin) return Profile.Unrestricted();
+            return Get(sid);
         }
 
         public void Set(string sid, Profile p)
         {
-            _reg.SetString(Path, CKey(sid), string.Join(",", p.Categories.Select(x => x.ToString())));
-            _reg.SetString(Path, DKey(sid), string.Join("|", p.Devices));
+            _reg.SetString(Path, sid + "|c", string.Join(",", p.Categories.Select(x => x.ToString())));
+            _reg.SetString(Path, sid + "|d", string.Join("|", p.Devices));
+            _reg.SetString(Path, sid + "|a", string.Join("|", p.Apps));
+            _reg.SetString(Path, sid + "|f", string.Join("|", p.Folders));
+            _reg.SetString(Path, sid + "|r", string.Join("|", p.Drives));
+            _reg.SetString(Path, sid + "|s", p.AllowShell ? "1" : "0");
         }
+
+        public void Remove(string sid) { foreach (var x in Suffixes) _reg.Delete(Path, sid + x); }
 
         public Profile Default { get { return Get(DefaultSid); } set { Set(DefaultSid, value); } }
 
@@ -38,17 +49,19 @@ namespace GoodByeIO.Service
 
         public IReadOnlyList<string> Sids()
         {
-            return _reg.ValueNames(Path).Select(n => n.EndsWith("|c") || n.EndsWith("|d") ? n.Substring(0, n.Length - 2) : n)
+            return _reg.ValueNames(Path).Select(n => Suffixes.Any(n.EndsWith) ? n.Substring(0, n.Length - 2) : n)
                 .Where(sid => sid != DefaultSid).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        static Profile Parse(string cats, string devs)
+        static string[] Split(string v) { return (v ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries); }
+
+        Profile Read(string sid)
         {
-            var c = (cats ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+            var c = (_reg.GetString(Path, sid + "|c") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(x => { Category v; return Enum.TryParse(x.Trim(), out v) && Enum.IsDefined(typeof(Category), v) ? (Category?)v : null; })
                 .Where(x => x.HasValue).Select(x => x.Value);
-            var d = (devs ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
-            return new Profile(c, d);
+            return new Profile(c, Split(_reg.GetString(Path, sid + "|d")), Split(_reg.GetString(Path, sid + "|a")),
+                Split(_reg.GetString(Path, sid + "|f")), Split(_reg.GetString(Path, sid + "|r")), _reg.GetString(Path, sid + "|s") == "1");
         }
     }
 }

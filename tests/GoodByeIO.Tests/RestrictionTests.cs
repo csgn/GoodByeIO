@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GoodByeIO.Core;
+using GoodByeIO.Ipc;
+using GoodByeIO.Service;
+using GoodByeIO.UI;
+using Xunit;
+
+public class AppGuardTests
+{
+    const string Word = @"C:\Program Files\Office\WINWORD.EXE";
+    const string PowerPoint = @"C:\Program Files\Office\POWERPNT.EXE";
+    const string Cmd = @"C:\Windows\System32\cmd.exe";
+    static readonly HashSet<string> Catalog = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Word, PowerPoint, @"C:\Windows\System32\mspaint.exe", @"C:\Windows\explorer.exe" };
+    static readonly AppGuard.Env Env = new AppGuard.Env { WindowsDir = @"C:\Windows", ProgramDirs = new[] { @"C:\Program Files", @"C:\ProgramData" }, Self = @"C:\Program Files\GoodByeIO\GoodByeIO.exe" };
+    static Profile Only(params string[] apps) { return new Profile(null, null, apps); }
+    static bool Kill(string exe, Profile p) { return AppGuard.ShouldKill(exe, p, Catalog, Env); }
+
+    [Fact]
+    public void ShellTools_BlockedEvenWithoutAppList_UnlessAllowed()
+    {
+        Assert.True(Kill(Cmd, Only()));
+        Assert.True(Kill(@"C:\Users\a\Desktop\powershell.exe", Only()));
+        Assert.False(Kill(Cmd, new Profile(null, null, allowShell: true)));
+        Assert.False(Kill(Cmd, Only(Cmd)));
+    }
+
+    [Fact]
+    public void NoAppList_AllowsOtherPrograms()
+    {
+        Assert.False(Kill(PowerPoint, Only()));
+        Assert.False(Kill(@"C:\Users\a\Downloads\game.exe", Only()));
+    }
+
+    [Fact]
+    public void AppList_WordOnly_BlocksPowerPointInSameFolder()
+    {
+        var p = Only(Word);
+        Assert.False(Kill(Word, p));
+        Assert.True(Kill(PowerPoint, p));
+        Assert.False(Kill(@"C:\Program Files\Office\splwow64.exe", p));
+    }
+
+    [Fact]
+    public void AppList_BlocksListedWindowsTools_PortableExes_KeepsSystem()
+    {
+        var p = Only(Word);
+        Assert.True(Kill(@"C:\Windows\System32\mspaint.exe", p));
+        Assert.True(Kill(@"C:\Users\a\Desktop\portable.exe", p));
+        Assert.True(Kill(@"D:\tools\x.exe", p));
+        Assert.False(Kill(@"C:\Windows\explorer.exe", p));
+        Assert.False(AppGuard.ShouldKill(@"C:\Windows\System32\rundll32.exe", p, new[] { @"C:\Windows\System32\rundll32.exe" }, Env));
+        Assert.False(Kill(@"C:\Windows\System32\svchost.exe", p));
+        Assert.False(Kill(@"C:\Program Files\Vendor\driver-tray.exe", p));
+        Assert.False(Kill(Env.Self, p));
+    }
+
+    [Fact]
+    public void PortableAllowedApp_DoesNotOpenItsWholeFolder()
+    {
+        var p = Only(@"C:\Users\a\Desktop\ok.exe");
+        Assert.True(Kill(@"C:\Users\a\Desktop\other.exe", p));
+    }
+}
+
+public class FolderPlanTests
+{
+    static readonly Dictionary<string, string[]> Tree = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+    {
+        { @"C:\", new[] { @"C:\Windows", @"C:\Users", @"C:\Data" } },
+        { @"C:\Users\a", new[] { @"C:\Users\a\Desktop", @"C:\Users\a\Documents", @"C:\Users\a\AppData" } },
+        { @"D:\", new[] { @"D:\Photos" } }
+    };
+
+    static List<string> Plan(Profile p)
+    {
+        return FolderPlan.Denied(p, new FolderPlan.Input
+        {
+            UserProfile = @"C:\Users\a", FixedRoots = new[] { @"C:\", @"D:\" }, Protected = new[] { @"C:\Windows", @"C:\Users\a\AppData" },
+            Children = d => { string[] c; return Tree.TryGetValue(d, out c) ? c : new string[0]; }
+        });
+    }
+
+    [Fact]
+    public void NoFolderList_DeniesNothing() { Assert.Empty(Plan(new Profile(null, null))); }
+
+    [Fact]
+    public void DesktopOnly_DeniesEverythingElse_ButNotSystemFolders()
+    {
+        var d = Plan(new Profile(null, null, null, new[] { @"C:\Users\a\Desktop" }));
+        Assert.Equal(new[] { @"C:\Data", @"C:\Users\Public", @"C:\Users\a\Documents", @"D:\Photos" }.OrderBy(x => x), d.OrderBy(x => x));
+    }
+
+    [Fact]
+    public void HiddenDisk_DeniesRoot_SystemDiskIgnored()
+    {
+        Assert.Equal(new[] { @"D:\" }, Plan(new Profile(null, null, drives: new[] { "C", "D" })).ToArray());
+    }
+
+    [Fact]
+    public void AllowedProgramFolder_StaysOpen()
+    {
+        var d = Plan(new Profile(null, null, new[] { @"C:\Data\app.exe" }, new[] { @"C:\Users\a\Desktop" }));
+        Assert.DoesNotContain(@"C:\Data", d);
+    }
+}
+
+public class SmallLogicTests
+{
+    [Fact]
+    public void UaspStick_ReportedAsScsi_IsStillUsb()
+    {
+        Assert.True(UsbDisk.IsUsb("SCSI", @"SCSI\DISK&VEN_X\1", @"USB\VID_1&PID_2\SER"));
+        Assert.True(UsbDisk.IsUsb("USB", null, null));
+        Assert.False(UsbDisk.IsUsb("SCSI", @"SCSI\DISK&VEN_NVME\1", @"PCI\VEN_144D\1"));
+    }
+
+    [Fact]
+    public void PathTokens_RoundTripToAnotherUser()
+    {
+        var t = PathTokens.Collapse(@"C:\Users\ali\Desktop", @"C:\Users");
+        Assert.Equal(@"%USERPROFILE%\Desktop", t);
+        Assert.Equal(@"C:\Users\veli\Desktop", PathTokens.Expand(t, @"C:\Users\veli"));
+        Assert.Equal(@"C:\Users\Public\x", PathTokens.Collapse(@"C:\Users\Public\x", @"C:\Users"));
+        Assert.Null(PathTokens.Expand(t, null));
+    }
+
+    [Fact]
+    public void Draft_CountsChanges()
+    {
+        var saved = ProfileDraft.From(new ProfileDto { Apps = new[] { "a" } });
+        var d = ProfileDraft.From(saved.ToDto());
+        Assert.Equal(0, d.Changes(saved));
+        d.Apps.Add("b"); d.AllowShell = true;
+        Assert.Equal(2, d.Changes(saved));
+    }
+
+    [Fact]
+    public void Profile_RoundTripsThroughStore()
+    {
+        var s = new ProfileStore(new FakeRegistry());
+        var p = new Profile(new[] { Category.Microphone }, null, new[] { "a.exe" }, new[] { @"%USERPROFILE%\Desktop" }, new[] { "D" }, true);
+        s.Set("S-1", p);
+        Assert.True(p.SameAs(s.Get("S-1")));
+    }
+
+    [Fact]
+    public void Microphone_IsCaptureEndpointOnly()
+    {
+        bool hid;
+        Assert.Equal(Category.Microphone, DeviceClassifier.Classify("AudioEndpoint", @"SWD\MMDEVAPI\{0.0.1.00000000}.{x}", out hid));
+        Assert.Null(DeviceClassifier.Classify("AudioEndpoint", @"SWD\MMDEVAPI\{0.0.0.00000000}.{x}", out hid));
+    }
+}
+
+public class MasterUsbTests
+{
+    class Pc
+    {
+        public FakeRegistry Reg = new FakeRegistry(); public FakeUsb Usb = new FakeUsb(); public FakeUserManager Users = new FakeUserManager();
+        public ConfigStore Store; public ProfileStore Profiles; public RoleStore Roles; public PasswordGate Gate; public CommandHandler Handler;
+        public Pc(string dir)
+        {
+            var log = new Logger(Path.Combine(Path.GetTempPath(), "gbio-t", "m.log"));
+            Store = new ConfigStore(Reg); Profiles = new ProfileStore(Reg); Roles = new RoleStore(Reg);
+            var dev = new FakeDevices();
+            var engine = new ShieldEngine(Reg, new FakeServices(), dev, log);
+            Gate = new PasswordGate(Reg, log, () => DateTime.Now);
+            Handler = new CommandHandler(engine, Gate, Store, dev, log, new SessionLocks(), Usb, Roles, s => "S-" + s, Users, new ViolationFeed(() => DateTime.Now), Profiles, () => "S-1", () => DateTime.Now);
+            Handler.Master = new MasterUsb(Reg, Usb, Store, Profiles, Roles, Users, log, "missing.exe") { RootOf = d => dir };
+        }
+        public Response Call(Request r) { return Handler.Handle(r, 1, null); }
+    }
+
+    [Fact]
+    public void CreateThenImportOnNewPc_RestoresPasswordKeyUsersAndProfiles()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gbio-t", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var a = new Pc(dir);
+        var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
+        a.Users.Users.Add(new UserDto { Name = "tamirci", Sid = "S-T" });
+        a.Profiles.Set("S-T", new Profile(new[] { Category.Camera }, null, new[] { "word.exe" }));
+        Assert.True(a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:" }).Ok);
+        var config = Path.Combine(dir, MasterUsb.ConfigName);
+        Assert.True(File.Exists(Path.Combine(dir, "kur.bat")));
+        Assert.DoesNotContain("\"pw\"", File.ReadAllText(config));
+
+        var b = new Pc(dir);
+        Assert.Null(b.Call(new Request { Cmd = Cmd.InspectConfig, Name = config }).Users.Single().Sid);
+        var r = b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, NewUsers = new[] { new NewUserDto { Name = "tamirci", Password = "x1" } } });
+        Assert.True(r.Ok); Assert.Empty(r.Users);
+        Assert.Equal(VerifyResult.Ok, b.Gate.Verify("pw"));
+        Assert.Equal(a.Store.Current.UsbKeyHash, b.Store.Current.UsbKeyHash);
+        Assert.Equal(Role.Admin, b.Roles.GetRole("S-1"));
+        Assert.Equal(Role.Viewer, b.Roles.GetRole("S-NEW-tamirci"));
+        Assert.Contains("word.exe", b.Profiles.Get("S-NEW-tamirci").Apps);
+    }
+
+    [Fact]
+    public void ImportOnConfiguredPc_NeedsItsPassword()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gbio-t", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var a = new Pc(dir);
+        var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
+        a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:" });
+        var b = new Pc(dir);
+        b.Call(new Request { Cmd = Cmd.Setup, NewPassword = "other" });
+        var config = Path.Combine(dir, MasterUsb.ConfigName);
+        Assert.Equal(Err.Wrong, b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, Password = "pw" }).Error);
+        Assert.True(b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, Password = "other" }).Ok);
+    }
+}

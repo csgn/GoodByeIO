@@ -15,7 +15,7 @@ namespace GoodByeIO.UI
         {
             AddHero(Glyph.Shield, Theme.Accent);
             AddText("GoodByeIO", 16f, true, null, 2);
-            AddText(Strings.T("settings.version", version ?? "3.0.0"), 9.5f, false, Theme.Muted, 18);
+            AddText(Strings.T("settings.version", version ?? "4.0.0"), 9.5f, false, Theme.Muted, 18);
 
             AddText(Strings.T("about.license").ToUpperInvariant(), 8.5f, true, Theme.Muted, 6);
             var card = Add(new Card { Fill = Color.FromArgb(248, 250, 252) });

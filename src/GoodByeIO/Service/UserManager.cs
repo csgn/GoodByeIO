@@ -52,6 +52,7 @@ namespace GoodByeIO.Service
         {
             sid = null;
             if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { ' ', '\\', '"', '/', '[', ']' }) >= 0) return false;
+            if (password != null && password.IndexOf('"') >= 0) return false;
             if (Net("user \"" + name + "\" \"" + (password ?? "") + "\" /add") != 0) return false;
             Net("localgroup Users \"" + name + "\" /add");
             sid = SidOf(name);

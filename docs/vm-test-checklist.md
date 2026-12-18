@@ -70,3 +70,21 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 42. Ekran görüntüsü grubunu aç → PrtSc ve Win+Shift+S çalışmaz, Ekran Alıntısı Aracı açılmaz. Kapat → geri gelir.
 43. Koruma aktif olunca bir kez "izleme ve kayıt modunda" bildirimi çıkar.
 44. Regedit ile engelli bir ayarı değiştir veya engelli ağ/kamera aygıtı tak → "engellendi ve kaydedildi" bildirimi (dakikada en çok bir).
+
+## v4.0 (her adımdan önce VM anlık görüntüsü alın)
+
+İki hesap: `sahip` (yönetici) ve `tamirci` (standart).
+
+- [ ] Kur, parola belirle, `tamirci` hesabını Kısıtlı yap, korumayı aç. `sahip` oturumunda hiçbir şey engelli değil.
+- [ ] `tamirci` girişinde şifresiz bilgi ekranı gelir; "Devam et" masaüstünü açar. Win+L sonrası tekrar gelmez.
+- [ ] Tepside "Çıkış" yok; "Aç" yalnızca bilgi gösterir. Tepsi süreci kapanırsa geri gelir.
+- [ ] cmd, PowerShell, Terminal, regedit, Görev Yöneticisi açılır açılmaz kapanır. Gezgin, Başlat, Ayarlar çalışır.
+- [ ] Yalnızca Word seçiliyken Word açılır ve çalışır; PowerPoint ve Masaüstüne kopyalanan bir exe kapanır.
+- [ ] Yalnızca Masaüstü seçiliyken Belgeler/İndirilenler açılmaz; Masaüstüne kaydetme ve Word çalışır.
+- [ ] İkinci disk gizlenince Gezgin'de görünmez ve `D:\` açılmaz.
+- [ ] Mikrofon engelliyken kayıt yok, hoparlör çalışıyor; kamera engeli ayrı çalışıyor.
+- [ ] Korumayı kapat: tüm klasör izinleri geri gelir (`icacls` ile DENY kalmadığını kontrol et). Aynısı kaldırmadan sonra.
+- [ ] Hesap silerken yükleniyor ekranı görünür.
+- [ ] USB bellek (mümkünse UASP) listede görünür; anahtar oluşturunca takılıyken koruma kapanmaz, çıkarıp takınca kapanır.
+- [ ] Master USB oluştur, ikinci VM'de `kur.bat`: kurulur, eksik hesap parolası sorulur, ayarlar yüklenir.
+- [ ] Kurulu VM'de belleği tak (koruma kapalı): yükleme bildirimi gelir, mevcut parolayı ister.
