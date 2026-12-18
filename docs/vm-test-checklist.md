@@ -138,3 +138,14 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 - [ ] "Takılı kaldığı sürece durdur": engeller kalkar; bellek çıkınca birkaç saniyede koruma geri gelir ve uyarı çıkar.
 - [ ] Kısıtlı hesapta anahtar belleği Gezgin'de açılmaz; yöneticiye geçince yeniden açılır. Kaldırmadan sonra da açılır.
 - [ ] İki oturum açıkken (hızlı kullanıcı değiştirme) Sorun giderme her ikisini doğru rolle listeler.
+
+## v4.7.2
+
+- [ ] "Takılı kaldığı sürece durdur" sonrası bellek ve diğer diskler yönetici oturumunda görünür.
+- [ ] Kısıtlı oturumda disk gizleme açılıp kapanınca Gezgin yenilenir ve sonuç hemen görünür.
+- [ ] Giriş ekranında "takılı kaldığı sürece durdur" seçince masaüstünde soru tekrar çıkmaz; belleği çıkarınca giriş ekranı geri gelir.
+- [ ] Kısıtlı hesapta C: "Bu Bilgisayar"da görünmez; duraklatıp belleği çıkardıktan sonra da görünmez.
+- [ ] Kısıtlı hesapta belleği çıkarınca bilgi ekranı GELMEZ, masaüstünde yalnızca sağ alt uyarı çıkar; giriş yapamayan hesap kilit ekranına döner.
+- [ ] USB grubu kapalıyken bir belleğe izin verilince yalnız o açılır; sonradan takılan başka bellek kapanır.
+- [ ] Yalnız Görev Yöneticisi açıkken cmd ve PowerShell kapanır, Görev Yöneticisi çalışır.
+- [ ] Hazır ayarla oluşturulan hesapta girişten itibaren o kısıtlamalar uygulanır.

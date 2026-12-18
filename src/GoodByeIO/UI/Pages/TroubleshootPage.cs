@@ -6,7 +6,7 @@ using GoodByeIO.Service;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Kontrolleri calistirir, sorunlari gosterir, servisi baslatir ve rapor kopyalar.</summary>
+    /// <summary>Runs the checks, shows problems, starts the service and copies a report.</summary>
     public class TroubleshootPage : Page
     {
         public override string Title { get { return Strings.T("trouble.title"); } }
@@ -75,7 +75,7 @@ namespace GoodByeIO.UI
                     start.Click += async (s, e) =>
                     {
                         start.Enabled = false;
-                        int rc = await Task.Run(() => Installer.RunElevated("--start-service")); // yonetici onayi ister
+                        int rc = await Task.Run(() => Installer.RunElevated("--start-service")); // asks for administrator approval
                         if (IsDisposed) return;
                         if (rc == 0) { Run(); return; }
                         start.Enabled = true;

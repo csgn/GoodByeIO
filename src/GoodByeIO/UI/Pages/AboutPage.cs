@@ -5,7 +5,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Surum, lisans, bilesenler ve gelistirici bilgisi (admin+viewer).</summary>
+    /// <summary>Version, licence, components and developer information (admin + viewer).</summary>
     public class AboutPage : StackPage
     {
         public override string Title { get { return Strings.T("about.title"); } }

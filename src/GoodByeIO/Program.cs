@@ -23,6 +23,7 @@ namespace GoodByeIO
                     ServiceBase.Run(new GoodByeService());
                     return 0;
                 case "--install":
+                    if (!Agreement.Accepted(args)) return 2; // refuse to install unless the agreement was accepted
                     try { return Installer.Install(); } catch { return 1; }
                 case "--start-service":
                     try { return Installer.StartService(); } catch { return 1; }
@@ -38,16 +39,18 @@ namespace GoodByeIO
             if (mode == "--setup" && args.Length > 1) return Setup(args[1]);
             if (mode == "--import" && args.Length > 1) { Application.Run(new ImportForm(args[1])); return 0; }
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\GoodByeIO.Show");
-            _instance = TrayInstance.Acquire(@"Local\GoodByeIO.Tray", mode == "--tray");
+            _instance = TrayInstance.Acquire(@"Local\GoodByeIO.Tray", Updater.CurrentVersion,
+                TrayInstance.IsInstalledCopy(Application.ExecutablePath, Installer.InstallDir), StopStaleTrays);
             if (_instance == null) { if (mode != "--tray") show.Set(); return 0; }
             Application.Run(new TrayApp(show, mode != "--tray"));
             return 0;
         }
 
-        // Master USB install.bat: kur (UAC), yapilandirmayi oturumun kullanicisi olarak yukle, tepsiyi baslat.
+        // Master USB install.bat: install (UAC), load the configuration as the signed-in user, start the tray.
         static int Setup(string config)
         {
-            if (!Installer.IsInstalled() && (Installer.RunElevated("--install") != 0 || !Installer.IsInstalled()))
+            if (!Installer.IsInstalled() && !AgreementView.Ask()) return 1;
+            if (!Installer.IsInstalled() && (Installer.RunElevated(Agreement.InstallArguments) != 0 || !Installer.IsInstalled()))
             {
                 MessageBox.Show(Strings.T("setup.install.failed"), "GoodByeIO");
                 return 1;
@@ -55,6 +58,16 @@ namespace GoodByeIO
             Application.Run(new ImportForm(config));
             try { System.Diagnostics.Process.Start(Installer.InstalledExe, "--tray"); } catch { }
             return 0;
+        }
+
+        // Close copies left over from an older version (including the standby copies of 4.7.3 and earlier).
+        static void StopStaleTrays()
+        {
+            int session;
+            using (var self = System.Diagnostics.Process.GetCurrentProcess()) session = self.SessionId;
+            foreach (var id in TrayInstance.Running(session, Installer.InstallDir))
+                try { using (var p = System.Diagnostics.Process.GetProcessById(id)) { p.Kill(); p.WaitForExit(3000); } }
+                catch { }
         }
 
         public static void ReleaseInstance()

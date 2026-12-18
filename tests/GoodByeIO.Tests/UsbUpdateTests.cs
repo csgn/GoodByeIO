@@ -19,7 +19,7 @@ public class UsbUpdateTests
     public void NewerZip_IsOffered()
     {
         var u = Updater.FindNewer(Folder("GoodByeIO-9.zip"), "0.0.1");
-        Assert.Equal(Updater.CurrentVersion, u.Version); // surum dosya adindan degil, icindeki exe'den okunur
+        Assert.Equal(Updater.CurrentVersion, u.Version); // the version is read from the exe inside, not from the file name
         Assert.EndsWith("GoodByeIO-9.zip", u.Path);
     }
 

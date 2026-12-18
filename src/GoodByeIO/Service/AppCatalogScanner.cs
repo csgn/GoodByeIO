@@ -8,7 +8,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Baslat menusu kisayollarindan secilebilir program listesini cikarir (tum kullanicilar).</summary>
+    /// <summary>Builds the list of selectable programs from Start menu shortcuts (all users).</summary>
     public class AppCatalogScanner
     {
         readonly Logger _log;

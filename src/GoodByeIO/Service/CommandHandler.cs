@@ -7,7 +7,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Servisin is kurallari: kimlik dogrulama, belirtecler, profil, aktif/pasif, kurtarma.</summary>
+    /// <summary>The service's business rules: authentication, tokens, profile, on/off, recovery.</summary>
     public class CommandHandler
     {
         static readonly TimeSpan TokenLife = TimeSpan.FromMinutes(15);
@@ -25,13 +25,17 @@ namespace GoodByeIO.Service
         public event Action UsbUnlocked;
         public event Action StopRequested;
         public event Action<string> UpdateRequested;
-        /// <summary>Profil, rol veya koruma durumu degisti: program/klasor kisitlamalari yeniden hesaplanmali.</summary>
+        /// <summary>Profile, role or protection state changed: program/folder restrictions must be recomputed.</summary>
         public event Action RestrictionsChanged;
         public Func<IReadOnlyList<AppDto>> AppCatalog = () => new AppDto[0];
         public MasterUsb Master;
-        /// <summary>Acik oturumlara ne uygulandigi (sorun giderme).</summary>
+        /// <summary>What is applied to the open sessions (troubleshooting).</summary>
         public Func<IEnumerable<string>> Explain = () => new string[0];
-        int _resumeId;
+        int _resumeId, _answeredOffer;
+        /// <summary>Protection is back: open non-administrator sessions may need the kiosk screen again.</summary>
+        public event Action<bool> ProtectionResumed; // true: restricted accounts see the information screen again too
+        bool KeyPending { get { return _usb.KeyReady && (_usb.KeyOfferId == 0 || _usb.KeyOfferId != _answeredOffer); } }
+        void Resumed(bool restrictedToo) { var h = ProtectionResumed; if (h != null) h(restrictedToo); }
         public string Version = Updater.CurrentVersion;
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
@@ -44,7 +48,7 @@ namespace GoodByeIO.Service
         void Reconcile() { var h = RestrictionsChanged; if (h != null) h(); }
         bool IsAdmin(int session) { return !_roles.IsConfigured || RoleOf(session) == Role.Admin; }
 
-        // Yazma/yonetim komutlari: yalnizca Admin.
+        // Write/management commands: Admin only.
         static readonly HashSet<string> AdminCommands = new HashSet<string> {
             Cmd.Activate, Cmd.Deactivate, Cmd.Apply, Cmd.Settings, Cmd.ClearLog, Cmd.PrepareKey, Cmd.RemoveKey,
             Cmd.Uninstall, Cmd.ChangePassword, Cmd.RegenRecovery, Cmd.Recover,
@@ -73,7 +77,7 @@ namespace GoodByeIO.Service
                     if (!IsAdmin(session)) return Response.Fail(Err.Forbidden);
                     if (string.IsNullOrEmpty(r.NewPassword)) return Response.Fail(Err.Empty);
                     _g.Set(r.NewPassword);
-                    _roles.SetRole(_sid(session), Role.Admin); // kuran = admin
+                    _roles.SetRole(_sid(session), Role.Admin); // whoever installs = admin
                     return new Response { Ok = true, RecoveryKey = _g.CreateRecoveryKey(), Token = NewToken(session) };
                 case Cmd.Auth:
                 {
@@ -82,15 +86,18 @@ namespace GoodByeIO.Service
                     return new Response { Ok = true, Token = NewToken(session) };
                 }
                 case Cmd.UseKey:
-                    // Parola istenmez: takili ve dogrulanmis anahtarin kendisi yetkidir.
-                    if (!_usb.KeyReady) return Response.Fail(Err.Usb);
+                    // No password asked: the plugged-in, verified key is the authority itself.
+                    if (!KeyPending) return Response.Fail(Err.Usb);
+                    if (r.Source != "pause" && r.Source != "stop" && r.Source != "reset" && r.Source != "ignore") return Response.Fail(Err.Unknown);
+                    _answeredOffer = _usb.KeyOfferId; // the question is asked once per insertion
+                    if (r.Source == "ignore") return Response.Success();
                     if (r.Source == "reset") { OnUsbKeyVerified(); return Response.Success(); }
-                    if (r.Source != "pause" && r.Source != "stop") return Response.Fail(Err.Unknown);
                     bool pause = r.Source == "pause" && (_store.Current.Active || _store.Current.PausedByKey);
                     _store.Mutate(c => { c.Active = false; c.PausedByKey = pause; });
                     _e.Restore();
                     Reconcile();
                     _locks.UnlockAll();
+                    _usb.Reconnect();
                     _log.Warn(pause ? "Protection paused while the USB key stays plugged in." : "Protection turned off with the USB key.");
                     return Response.Success();
                 case Cmd.Sessions:
@@ -103,7 +110,7 @@ namespace GoodByeIO.Service
                 case Cmd.Unlock:
                 {
                     if (RoleOf(session) == Role.Blocked) return Response.Fail(Err.Forbidden);
-                    // Kisitli kullanici bilgilendirme ekranindan parolasiz devam eder.
+                    // A restricted user continues from the information screen without a password.
                     if (!(_roles.IsConfigured && RoleOf(session) == Role.Viewer))
                     {
                         var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
@@ -140,7 +147,7 @@ namespace GoodByeIO.Service
                     if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     step("step.prepare");
-                    _store.Mutate(c => { c.Active = false; c.PausedByKey = false; }); // once pasif isaretle, sonra bloklari kaldir (izleyici yeniden uygulamasin)
+                    _store.Mutate(c => { c.Active = false; c.PausedByKey = false; }); // mark inactive first, then remove the blocks (so the watcher does not re-apply them)
                     var res = _e.Restore(step);
                     Reconcile();
                     step("step.done");
@@ -173,7 +180,7 @@ namespace GoodByeIO.Service
                 }
             }
 
-            // Master USB yapilandirmasi: parola henuz yoksa (yeni bilgisayar) kimlik istenmez, varsa yonetici parolasi istenir.
+            // Master USB configuration: with no password yet (new computer) no authentication is needed, otherwise the admin password.
             if (r.Cmd == Cmd.InspectConfig || r.Cmd == Cmd.ImportConfig)
             {
                 if (Master == null) return Response.Fail(Err.Unknown);
@@ -191,7 +198,7 @@ namespace GoodByeIO.Service
                 return res;
             }
 
-            // Asagidaki komutlar gecerli bir oturum belirteci ister.
+            // The commands below require a valid session token.
             if (!TokenCommands.Contains(r.Cmd)) return Response.Fail(Err.Unknown);
             if (!ValidToken(r.Token, session)) return Response.Fail(Err.Auth);
             if (AdminCommands.Contains(r.Cmd) && RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
@@ -213,6 +220,7 @@ namespace GoodByeIO.Service
                     var res = _e.Sync(p, step);
                     _store.Mutate(c => { c.Active = true; c.PausedByKey = false; });
                     Reconcile();
+                    Resumed(true);
                     step("step.watch");
                     step("step.done");
                     _log.Info("Protection activated for active user " + _activeSid() + ": " + string.Join(", ", p.Categories));
@@ -241,7 +249,7 @@ namespace GoodByeIO.Service
                 case Cmd.CreateMaster:
                 {
                     if (Master == null) return Response.Fail(Err.Unknown);
-                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err); // yapilandirma bu parolayla sifrelenir
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err); // the configuration is encrypted with this password
                     return Master.Create(r.Drive, r.Password, r.Source);
                 }
                 case Cmd.RemoveMaster:
@@ -272,7 +280,7 @@ namespace GoodByeIO.Service
                 case Cmd.Users:
                 {
                     var me = _sid(session);
-                    // Once istegi yapan yonetici, sonra diger yoneticiler, sonra digerleri.
+                    // The requesting administrator first, then other administrators, then everyone else.
                     var list = _users.ListLocalUsers()
                         .Select(u => new UserDto { Name = u.Name, Sid = u.Sid, Disabled = u.Disabled, Managed = u.Managed, Role = _roles.GetRole(u.Sid).ToString(),
                             IsCurrent = string.Equals(u.Sid, me, StringComparison.OrdinalIgnoreCase) })
@@ -283,7 +291,7 @@ namespace GoodByeIO.Service
                 case Cmd.SetRole:
                 {
                     Role role; if (!Enum.TryParse(r.RoleName ?? "", out role) || string.IsNullOrEmpty(r.Sid)) return Response.Fail(Err.Empty);
-                    if (string.Equals(r.Sid, _sid(session), StringComparison.OrdinalIgnoreCase) && role != Role.Admin) return Response.Fail(Err.Forbidden); // kendini admin'likten dusurme
+                    if (string.Equals(r.Sid, _sid(session), StringComparison.OrdinalIgnoreCase) && role != Role.Admin) return Response.Fail(Err.Forbidden); // removing your own admin rights
                     _roles.SetRole(r.Sid, role); _log.Info("Role set: " + r.Sid + " -> " + role);
                     if (cfg.Active) _e.Sync(ActiveProfile());
                     Reconcile();
@@ -296,6 +304,7 @@ namespace GoodByeIO.Service
                     string sid;
                     if (!_users.Create(r.Name, r.NewPassword, out sid)) return Response.Fail(Err.Internal);
                     _roles.SetRole(sid, role);
+                    if (r.Profile != null && role == Role.Viewer) _profiles.Set(sid, FromDto(r.Profile)); // chosen preset
                     Reconcile();
                     return new Response { Ok = true, Sid = sid };
                 }
@@ -325,7 +334,7 @@ namespace GoodByeIO.Service
             return Response.Fail(Err.Unknown);
         }
 
-        /// <summary>Gecerli USB anahtari takildiginda: korumayi kapat, parolayi sifirla, tum kilitleri ac.</summary>
+        /// <summary>When a valid USB key is plugged in: turn protection off, reset the password, release every lock.</summary>
         public void OnUsbKeyVerified()
         {
             lock (_lock)
@@ -342,7 +351,7 @@ namespace GoodByeIO.Service
             var h = UsbUnlocked; if (h != null) h();
         }
 
-        /// <summary>Duraklatmayi baslatan anahtar cikarildi: koruma geri gelir.</summary>
+        /// <summary>The key that started the pause was removed: protection comes back.</summary>
         public void OnUsbKeyRemoved()
         {
             lock (_lock)
@@ -352,6 +361,7 @@ namespace GoodByeIO.Service
                 _e.Sync(ActiveProfile());
                 Reconcile();
                 _resumeId++;
+                Resumed(false); // drive removed: a restricted account stays on the desktop and is only warned
                 _log.Warn("USB key removed: protection is on again.");
             }
         }
@@ -373,12 +383,13 @@ namespace GoodByeIO.Service
                 Version = Version,
                 Role = RoleOf(session).ToString(),
                 Monitoring = c.Active,
-                KeyOffer = _usb.KeyReady,
+                KeyOffer = KeyPending,
+                KeyAnsweredId = _answeredOffer,
                 Paused = c.PausedByKey,
                 ResumeId = _resumeId,
                 KeyOfferId = _usb.KeyOfferId,
-                ViolationId = _feed != null ? _feed.Id : 0,
-                ViolationKind = _feed != null ? _feed.Kind : null,
+                ViolationId = _feed != null ? _feed.Id(session) : 0,
+                ViolationKind = _feed != null ? _feed.Kind(session) : null,
                 ActiveSid = _activeSid()
             };
         }
@@ -393,14 +404,15 @@ namespace GoodByeIO.Service
         public static ProfileDto ToDto(Profile p)
         {
             return new ProfileDto { Categories = p.Categories.Select(x => x.ToString()).ToArray(), Devices = p.Devices.ToArray(),
-                Apps = p.Apps.ToArray(), Folders = p.Folders.ToArray(), Drives = p.Drives.ToArray(), AllowShell = p.AllowShell };
+                Apps = p.Apps.ToArray(), Folders = p.Folders.ToArray(), Drives = p.Drives.ToArray(), AllowShell = p.AllowShell,
+                AllowedDevices = p.AllowedDevices.ToArray(), AllowedTools = p.AllowedTools.ToArray() };
         }
 
         public static Profile FromDto(ProfileDto d)
         {
             var cats = (d.Categories ?? new string[0]).Select(x => { Category v; return Enum.TryParse(x ?? "", out v) && Enum.IsDefined(typeof(Category), v) ? (Category?)v : null; })
                 .Where(x => x.HasValue).Select(x => x.Value);
-            return new Profile(cats, d.Devices, d.Apps, d.Folders, d.Drives, d.AllowShell);
+            return new Profile(cats, d.Devices, d.Apps, d.Folders, d.Drives, d.AllowShell, d.AllowedDevices, d.AllowedTools);
         }
 
         string CheckPassword(string pw)

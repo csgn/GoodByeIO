@@ -46,9 +46,9 @@ public class CommandHandlerTests
     [Fact]
     public void Setup_SetsPassword_ReturnsRecoveryKeyAndToken()
     {
-        var r = Call(new Request { Cmd = Cmd.Setup, NewPassword = "yeni" });
+        var r = Call(new Request { Cmd = Cmd.Setup, NewPassword = "new-secret" });
         Assert.True(r.Ok); Assert.NotNull(r.RecoveryKey); Assert.NotNull(r.Token);
-        Assert.Equal(VerifyResult.Ok, gate.Verify("yeni"));
+        Assert.Equal(VerifyResult.Ok, gate.Verify("new-secret"));
     }
 
     [Fact]
@@ -197,12 +197,12 @@ public class CommandHandlerTests
     [Fact]
     public void Recover_WithRecoveryKey_SetsNewPasswordAndUnlocks()
     {
-        var key = Call(new Request { Cmd = Cmd.Setup, NewPassword = "eski" }).RecoveryKey;
+        var key = Call(new Request { Cmd = Cmd.Setup, NewPassword = "old-secret" }).RecoveryKey;
         locks.Lock(1);
-        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.Recover, RecoveryKey = "AAAAA", NewPassword = "yeni" }).Error);
-        var r = Call(new Request { Cmd = Cmd.Recover, RecoveryKey = key, NewPassword = "yeni" });
+        Assert.Equal(Err.Wrong, Call(new Request { Cmd = Cmd.Recover, RecoveryKey = "AAAAA", NewPassword = "new-secret" }).Error);
+        var r = Call(new Request { Cmd = Cmd.Recover, RecoveryKey = key, NewPassword = "new-secret" });
         Assert.True(r.Ok); Assert.NotNull(r.Token);
-        Assert.Equal(VerifyResult.Ok, gate.Verify("yeni"));
+        Assert.Equal(VerifyResult.Ok, gate.Verify("new-secret"));
         Assert.False(locks.IsLocked(1));
     }
 
@@ -258,7 +258,7 @@ public class CommandHandlerTests
         Assert.True(st.KeyOffer); Assert.Equal(3, st.KeyOfferId);
         Assert.True(store.Current.Active); Assert.True(gate.IsSet);
 
-        Assert.True(Call(new Request { Cmd = Cmd.UseKey, Source = "reset" }, 2).Ok); // parola gerekmez: anahtarin kendisi yetki
+        Assert.True(Call(new Request { Cmd = Cmd.UseKey, Source = "reset" }, 2).Ok); // no password needed: the key itself is the authority
         Assert.False(store.Current.Active); Assert.False(gate.IsSet);
     }
 
@@ -356,7 +356,7 @@ public class CommandHandlerTests
     [Fact]
     public void Legacy_NoRoles_PasswordHolderIsAdmin()
     {
-        gate.Set("pw"); // roller bos -> legacy -> admin
+        gate.Set("pw"); // no roles -> legacy -> admin
         var t = Call(new Request { Cmd = Cmd.Auth, Password = "pw" }, 7).Token;
         Assert.True(Call(new Request { Cmd = Cmd.Activate, Token = t }, 7).Ok);
     }
@@ -384,7 +384,7 @@ public class CommandHandlerTests
     public void DeleteUser_NotManaged_Refused()
     {
         var t = Token(); roles.SetRole(Sid(1), Role.Admin);
-        users.Users.Add(new GoodByeIO.Ipc.UserDto { Name = "owner", Sid = "S-REAL" }); // managed degil
+        users.Users.Add(new GoodByeIO.Ipc.UserDto { Name = "owner", Sid = "S-REAL" }); // not managed
         Assert.Equal(Err.Forbidden, Call(new Request { Cmd = Cmd.DeleteUser, Token = t, Sid = "S-REAL" }).Error);
         Assert.Single(users.Users);
     }
@@ -400,10 +400,10 @@ public class CommandHandlerTests
     }
 }
 
-// Pasife gecerken izleyici (TamperWatcher) ile cakismayi onleyen sira: once Active=false, sonra Restore.
+// The order that avoids a clash with the watcher (TamperWatcher) when turning off: Active=false first, then Restore.
 public class DeactivateOrderingTests
 {
-    // Backup anahtari ilk silindiginde Active dword'unun degerini yakalayan sarmalayici.
+    // Wrapper that captures the Active dword when the backup key is first deleted.
     class ProbeRegistry : GoodByeIO.Core.IRegistry
     {
         readonly FakeRegistry _inner;
@@ -440,7 +440,7 @@ public class DeactivateOrderingTests
 
         Assert.True(r.Ok);
         Assert.False(engine.IsActive);
-        Assert.Equal(0, probe.ActiveWhenFirstBackupDeleted); // Active, bloklar kaldirilmadan once 0 olmali
+        Assert.Equal(0, probe.ActiveWhenFirstBackupDeleted); // Active must be 0 before the blocks are removed
     }
 }
 

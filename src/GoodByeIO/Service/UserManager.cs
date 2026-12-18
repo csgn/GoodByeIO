@@ -17,7 +17,7 @@ namespace GoodByeIO.Service
         void MarkManaged(string sid);
     }
 
-    /// <summary>Yerel Windows hesaplarini listeler; GoodByeIO'nun olusturdugu hesaplari acip siler (profili dahil).</summary>
+    /// <summary>Lists local Windows accounts; creates and deletes the accounts GoodByeIO made (profile included).</summary>
     public class UserManager : IUserManager
     {
         const string ManagedPath = @"SOFTWARE\GoodByeIO\Managed";

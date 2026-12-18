@@ -13,12 +13,12 @@ namespace GoodByeIO.UI
     public class Finding
     {
         public Level Level;
-        public string Key;          // metin anahtari
-        public int Count;           // metindeki {0}
+        public string Key;          // string key
+        public int Count;           // {0} in the text
         public bool CanStartService;
     }
 
-    /// <summary>Sorun giderme icin toplanan durum (servis kapaliyken de toplanabilir).</summary>
+    /// <summary>State collected for troubleshooting (can be collected while the service is down).</summary>
     public class Facts
     {
         public bool Installed, ServiceRunning, Reachable, Active, KeyRegistered;
@@ -31,7 +31,7 @@ namespace GoodByeIO.UI
     {
         static string[] Errors(Facts f) { return f.Log.Where(l => l.Contains("[ERROR]")).ToArray(); }
 
-        /// <summary>Bulgular, sorunlar once.</summary>
+        /// <summary>Findings, problems first.</summary>
         public static List<Finding> Evaluate(Facts f)
         {
             var res = new List<Finding>();
@@ -55,7 +55,7 @@ namespace GoodByeIO.UI
             return res.OrderBy(x => (int)x.Level).ToList();
         }
 
-        /// <summary>Destek icin kopyalanacak duz metin (Ingilizce).</summary>
+        /// <summary>Plain text to copy for support (English).</summary>
         public static string Report(Facts f)
         {
             var sb = new StringBuilder();
@@ -72,7 +72,7 @@ namespace GoodByeIO.UI
             return sb.ToString();
         }
 
-        // ---------------- durum toplama ----------------
+        // ---------------- collecting state ----------------
 
         static string[] Tail(string path, int lines)
         {

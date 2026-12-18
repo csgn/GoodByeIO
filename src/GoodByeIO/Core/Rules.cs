@@ -11,7 +11,7 @@ namespace GoodByeIO.Core
         public string Path;
         public string Name;
         public int BlockedValue;
-        public int? DefaultValue; // null = varsayilan olarak deger yok -> geri yuklemede silinir
+        public int? DefaultValue; // null = no value by default -> deleted on restore
     }
 
     public class ServiceRule
@@ -71,7 +71,7 @@ namespace GoodByeIO.Core
         static readonly System.Collections.Generic.HashSet<Category> ClassBlockCats =
             new System.Collections.Generic.HashSet<Category> { Category.Network, Category.Bluetooth, Category.Camera, Category.Microphone };
 
-        /// <summary>Bu kategori, o sinifin tum (mevcut+gelecek) aygitlarini devre disi birakir.</summary>
+        /// <summary>This category disables every device of that class (present and future).</summary>
         public static bool ClassBlock(Category c) { return ClassBlockCats.Contains(c); }
 
         public static IEnumerable<RegistryRule> For(Category c) { return Registry.Where(r => r.Category == c); }

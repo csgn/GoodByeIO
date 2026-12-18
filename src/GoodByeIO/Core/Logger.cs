@@ -50,7 +50,7 @@ namespace GoodByeIO.Core
                     if (!_fileWarned)
                     {
                         _fileWarned = true;
-                        _entries.Add(new LogEntry { Time = DateTime.Now, Level = "WARN", Message = "Log dosyasına yazılamadı: " + ex.Message });
+                        _entries.Add(new LogEntry { Time = DateTime.Now, Level = "WARN", Message = "Could not write the log file:" + ex.Message });
                     }
                 }
             }

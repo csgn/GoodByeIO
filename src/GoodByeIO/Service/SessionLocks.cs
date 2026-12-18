@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Hangi Windows oturumlarinin GoodByeIO giris kilidinde oldugu.</summary>
+    /// <summary>Which Windows sessions are under the GoodByeIO sign-in lock.</summary>
     public class SessionLocks
     {
         readonly HashSet<int> _locked = new HashSet<int>();

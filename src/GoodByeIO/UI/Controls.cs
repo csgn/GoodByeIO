@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Cift tamponlu, sahibi tarafindan cizilen temel kontrol.</summary>
+    /// <summary>Double-buffered, owner-drawn base control.</summary>
     public class DrawnControl : Control
     {
         protected bool Hover;
@@ -21,11 +21,13 @@ namespace GoodByeIO.UI
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
     }
 
-    /// <summary>Acik/kapali anahtari (animasyonlu).</summary>
+    /// <summary>On/off switch (animated).</summary>
     public class ToggleSwitch : DrawnControl
     {
         bool _checked; float _pos; readonly Timer _anim = new Timer { Interval = 15 };
         public Color OnColor = Theme.Accent;
+        /// <summary>Partly on: drawn amber with the knob in the middle.</summary>
+        public bool Mixed;
         public event EventHandler CheckedChanged;
 
         public ToggleSwitch()
@@ -59,8 +61,8 @@ namespace GoodByeIO.UI
             var r = new RectangleF(1, 1, Width - 3, Height - 3);
             var on = Enabled ? OnColor : Theme.Blend(OnColor, Color.White, 0.55f);
             var off = Enabled ? Color.FromArgb(203, 213, 225) : Color.FromArgb(226, 232, 240);
-            Theme.FillRounded(g, r, r.Height / 2, Theme.Blend(off, on, _pos), Color.Transparent);
-            float k = r.Height - 6, x = r.X + 3 + (r.Width - k - 6) * _pos;
+            Theme.FillRounded(g, r, r.Height / 2, Mixed ? Theme.Warning : Theme.Blend(off, on, _pos), Color.Transparent);
+            float k = r.Height - 6, x = r.X + 3 + (r.Width - k - 6) * (Mixed ? 0.5f : _pos);
             using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, x, r.Y + 3, k, k);
         }
 
@@ -101,15 +103,15 @@ namespace GoodByeIO.UI
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Theme.FillRounded(g, r, 6, bg, border);
             var text = Text ?? "";
-            var ts = TextRenderer.MeasureText(text, Font);
+            var ts = TextRenderer.MeasureText(text, Font, Size.Empty, TextFormatFlags.NoPrefix);
             int iconW = Icon.HasValue ? 22 : 0;
             int x = (Width - ts.Width - iconW) / 2;
             if (Icon.HasValue) Theme.DrawGlyph(g, Icon.Value, new RectangleF(x, 0, 20, Height), fg, 10f);
-            TextRenderer.DrawText(g, text, Font, new Rectangle(x + iconW, 0, ts.Width + 2, Height), fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, text, Font, new Rectangle(x + iconW, 0, ts.Width + 2, Height), fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
     }
 
-    /// <summary>Baslik cubugu ikon dugmesi.</summary>
+    /// <summary>Title bar icon button.</summary>
     public class IconButton : DrawnControl
     {
         public Glyph Glyph;
@@ -126,7 +128,7 @@ namespace GoodByeIO.UI
         }
     }
 
-    /// <summary>Yuvarlak kenarli metin kutusu (parola destekli, ipucu metni).</summary>
+    /// <summary>Rounded text box (password support, placeholder text).</summary>
     public class TextField : UserControl
     {
         public readonly TextBox Box = new TextBox();
@@ -157,7 +159,7 @@ namespace GoodByeIO.UI
         }
     }
 
-    /// <summary>Donen yukleniyor gostergesi.</summary>
+    /// <summary>Spinning loading indicator.</summary>
     public class Spinner : DrawnControl
     {
         float _angle; readonly Timer _t = new Timer { Interval = 16 };
@@ -176,7 +178,7 @@ namespace GoodByeIO.UI
         protected override void Dispose(bool disposing) { if (disposing) _t.Dispose(); base.Dispose(disposing); }
     }
 
-    /// <summary>Basit metin etiketi (kelime kaydirmali, temali).</summary>
+    /// <summary>Simple text label (word-wrapping, themed).</summary>
     public class TextLabel : Label
     {
         public TextLabel(string text, float size = 9.5f, bool semibold = false, Color? color = null)
@@ -185,7 +187,7 @@ namespace GoodByeIO.UI
             AutoSize = false; UseMnemonic = false;
         }
 
-        /// <summary>Genislige gore yuksekligi ayarlar.</summary>
+        /// <summary>Sets the height to fit the width.</summary>
         public TextLabel Fit(int width)
         {
             Width = width;
@@ -194,7 +196,7 @@ namespace GoodByeIO.UI
         }
     }
 
-    /// <summary>Beyaz yuvarlak kart arka plani.</summary>
+    /// <summary>White rounded card background.</summary>
     public class Card : Panel
     {
         public Color Fill = Theme.Surface;
@@ -212,7 +214,7 @@ namespace GoodByeIO.UI
         }
     }
 
-    /// <summary>Kucuk ikon kutusu (yumusak renkli kare icinde ikon).</summary>
+    /// <summary>Small icon box (icon inside a soft-coloured square).</summary>
     public class IconBadge : DrawnControl
     {
         public Glyph Glyph; public Color Fill = Theme.AccentSoft; public Color GlyphColor = Theme.Accent;

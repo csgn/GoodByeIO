@@ -3,7 +3,7 @@ using System.Windows.Forms;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Icerigi yukaridan asagi dizen sayfa (formlar icin).</summary>
+    /// <summary>Page that stacks its content from top to bottom (for forms).</summary>
     public class StackPage : Page
     {
         protected int Y = Pad;
@@ -28,7 +28,7 @@ namespace GoodByeIO.UI
             return Add(new Label { Height = 20, ForeColor = Theme.Danger, Font = Theme.Ui(9f), BackColor = Color.Transparent }, 6);
         }
 
-        /// <summary>Buyuk kalkan logosu basligi.</summary>
+        /// <summary>Large shield logo heading.</summary>
         protected void AddHero(Glyph glyph, Color color)
         {
             var b = new IconBadge { Glyph = glyph, Size = new Size(56, 56), Fill = Theme.Blend(color, Color.White, 0.85f), GlyphColor = color };

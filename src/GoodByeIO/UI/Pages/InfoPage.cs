@@ -3,7 +3,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Kisitli kullanicinin gordugu salt-okunur bilgilendirme (parola sorulmaz).</summary>
+    /// <summary>Read-only information a restricted user sees (no password asked).</summary>
     public class InfoPage : Page
     {
         readonly InfoView _view = new InfoView(FlyoutForm.W - Pad * 2) { Dock = DockStyle.Fill, Padding = new Padding(Pad, 16, 0, 12) };

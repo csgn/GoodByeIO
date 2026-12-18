@@ -7,7 +7,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Master USB yapilandirmasini yukleme penceresi (eksik hesaplarin parolasi burada sorulur).</summary>
+    /// <summary>Window for loading a Master USB configuration (passwords of missing accounts are asked here).</summary>
     public class ImportForm : Form
     {
         readonly string _path;

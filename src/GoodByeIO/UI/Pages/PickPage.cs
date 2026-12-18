@@ -11,7 +11,7 @@ namespace GoodByeIO.UI
 {
     public enum PickKind { Apps, Folders, Drives }
 
-    /// <summary>Izinli program / klasor ya da gizli disk secimi. Degisiklikler taslaga yazilir; ana sayfada uygulanir.</summary>
+    /// <summary>Choosing allowed programs / folders or hidden disks. Changes go into the draft and are applied on the home page.</summary>
     public class PickPage : Page
     {
         readonly PickKind _kind;
@@ -116,7 +116,9 @@ namespace GoodByeIO.UI
             else if (_kind == PickKind.Folders)
             {
                 e.Title = title ?? InfoText.FolderName(value);
-                e.Sub = sub ?? PathTokens.Expand(value, Home) ?? value;
+                // %USERPROFILE%: the edited account's own folder; the administrator's path is not shown.
+                e.Sub = sub ?? (value.StartsWith(PathTokens.Token, StringComparison.OrdinalIgnoreCase)
+                    ? Strings.T("pick.userfolder") + value.Substring(PathTokens.Token.Length) : value);
                 e.Glyph = Glyph.Folder;
             }
             else
@@ -154,7 +156,7 @@ namespace GoodByeIO.UI
                         d.Name.Equals(sys, StringComparison.OrdinalIgnoreCase) ? Strings.T("pick.system")
                         : d.IsReady ? Strings.T("pick.free", d.TotalFreeSpace >> 30, d.TotalSize >> 30) : null));
             }
-            // Secili olup listede olmayanlar (elle eklenenler) da gorunsun.
+            // Selected items not in the list (added by hand) are shown too.
             foreach (var v in _set.Where(v => !items.Any(x => Same(x, v))).ToList()) items.Add(Entry(v));
             _all = items.OrderByDescending(x => x.Checked).ToList();
             Filter();
@@ -173,7 +175,7 @@ namespace GoodByeIO.UI
             if (paths.Count == 0) return;
             foreach (var p in paths) _set.Add(PathTokens.Collapse(p, UsersDir));
             if (_search != null) _search.Text = "";
-            OnShown(); // eklenenler isaretli olarak basa gelir
+            OnShown(); // the added ones come first, checked
         }
 
         void Browse()

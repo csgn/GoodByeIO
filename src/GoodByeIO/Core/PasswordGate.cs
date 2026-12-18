@@ -93,7 +93,7 @@ namespace GoodByeIO.Core
             return sb.ToString();
         }
 
-        /// <summary>Yeni kurtarma anahtari uretir (eskisini gecersiz kilar). Sadece hash saklanir.</summary>
+        /// <summary>Creates a new recovery key (invalidating the old one). Only its hash is stored.</summary>
         public string CreateRecoveryKey()
         {
             var bytes = new byte[30];

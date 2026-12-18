@@ -8,7 +8,7 @@ namespace GoodByeIO.UI
 {
     public enum Glyph { Settings, Close, Back, ChevronDown, ChevronUp, Usb, Disc, Phone, Printer, Lock, Keyboard, Shield, Copy, Delete, Folder, Refresh, Info, Warning, Check, Globe, Key, Document, Power, User, Network, Bluetooth, Camera, Audio, Screenshot }
 
-    /// <summary>Kurumsal tema: lacivert baslik, acik yuzey, mavi vurgu; ikonlar Segoe Fluent/MDL2 veya cizim.</summary>
+    /// <summary>Corporate theme: navy header, light surface, blue accent; icons from Segoe Fluent/MDL2 or drawn.</summary>
     public static class Theme
     {
         public static readonly Color Header = Color.FromArgb(11, 18, 32);
@@ -84,7 +84,7 @@ namespace GoodByeIO.UI
             }
         }
 
-        /// <summary>Ikonu verilen kutunun ortasina cizer.</summary>
+        /// <summary>Draws the glyph centred in the given box.</summary>
         public static void DrawGlyph(Graphics g, Glyph glyph, RectangleF r, Color c, float sizePt)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -126,7 +126,7 @@ namespace GoodByeIO.UI
             return p;
         }
 
-        /// <summary>Kalkan logosu: dolu kalkan, istenirse tik isareti.</summary>
+        /// <summary>Shield logo: filled shield, optionally with a check mark.</summary>
         public static void DrawShield(Graphics g, RectangleF r, Color fill, Color mark, bool check)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -169,7 +169,7 @@ namespace GoodByeIO.UI
         }
 
         static Icon _on, _off;
-        /// <summary>Tepsi ikonu: aktif = yesil kalkan + tik, pasif = gri kalkan.</summary>
+        /// <summary>Tray icon: on = green shield + check, off = grey shield.</summary>
         public static Icon TrayIcon(bool active)
         {
             if (active && _on != null) return _on;

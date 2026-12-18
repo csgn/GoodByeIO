@@ -8,7 +8,7 @@ using GoodByeIO.Service;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Guncelleme: GitHub'dan denetle ve indir, ya da internetsiz olarak zip sec/surukle.</summary>
+    /// <summary>Update: check and download from GitHub, or pick/drop a zip offline.</summary>
     public class UpdatePage : StackPage
     {
         public override string Title { get { return Strings.T("settings.update"); } }
@@ -30,7 +30,7 @@ namespace GoodByeIO.UI
             _online = new TextLabel("", 9.5f) { Location = new Point(14, 4), Size = new Size(ContentWidth - 28, 40), TextAlign = ContentAlignment.MiddleLeft };
             card.Controls.Add(_online);
             _download = Add(new FlatButton { Text = Strings.T("update.download"), Icon = Glyph.Refresh, Height = 42, Visible = false }, 8);
-            Y -= _download.Height + 8; // ikisi ayni yerde: yeni surum varsa "indir", yoksa "yeniden denetle"
+            Y -= _download.Height + 8; // both in the same place: "download" if there is a new version, otherwise "check again"
             _check = Add(new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("update.check"), Height = 38 }, 24);
 
             AddText(Strings.T("update.offline"), 9f, true, Theme.Muted, 4);

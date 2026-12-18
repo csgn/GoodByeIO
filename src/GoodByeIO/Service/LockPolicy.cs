@@ -3,8 +3,8 @@ using GoodByeIO.Core;
 namespace GoodByeIO.Service
 {
     /// <summary>
-    /// Giris kilidi suresince kacis yollarini makine politikasiyla kapatir (Gorev Yoneticisi, Kayit Defteri
-    /// Duzenleyicisi, Calistir, komut istemi); kilit kalkinca yedekten eski haline getirir.
+    /// While the sign-in lock is up, closes the escape routes by machine policy (Task Manager, Registry
+    /// Editor, Run, command prompt); restores them from backup when the lock is gone.
     /// </summary>
     public class LockPolicy
     {

@@ -6,6 +6,8 @@ public class FakeUsb : IUsbKeyService
 {
     public List<DriveDto> Drives = new List<DriveDto> { new DriveDto { Letter = "E:", Label = "KEY", DeviceId = @"USB\VID_1&PID_2\SER", Size = "8 GB" } };
     public void Disarm() { }
+    public int Reconnects;
+    public void Reconnect() { Reconnects++; }
     public bool KeyReady { get; set; }
     public int KeyOfferId { get; set; }
     public IReadOnlyList<DriveDto> ListDrives() { return Drives; }

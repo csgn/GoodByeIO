@@ -6,13 +6,13 @@ using GoodByeIO.Service;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Master USB takildiginda "ne yapmak istersiniz" penceresi. Kullanici secmeden hicbir sey degismez.</summary>
+    /// <summary>The "what would you like to do" window for the Master USB. Nothing changes until the user chooses.</summary>
     public class UsbPromptForm : Form
     {
         const int W = 380;
 
-        /// <param name="key">Takili bellek bu bilgisayarin anahtari: korumayi kapatma secenegi.</param>
-        /// <param name="configPath">Bellekteki ayar dosyasi (yalnizca yonetici); null ise yukleme secenegi yok.</param>
+        /// <param name="key">The plugged-in drive is this computer's key: offer to turn protection off.</param>
+        /// <param name="configPath">Settings file on the drive (administrators only); if null there is no import option.</param>
         public UsbPromptForm(bool key, string configPath, Updater.Package update = null, TrayApp app = null)
         {
             Text = "GoodByeIO";
@@ -38,7 +38,7 @@ namespace GoodByeIO.UI
                 install.Text = Strings.T("usbprompt.update", update.Version);
                 install.Click += (s, e) =>
                 {
-                    // Guncelleme komutu yonetici oturumu ister: once parola ile belirtec alinir.
+                    // The update command needs an admin session: first obtain a token with the password.
                     var r = PasswordPrompt.Ask(this, "update.confirm", p =>
                     {
                         var auth = Svc.Call(new Request { Cmd = Cmd.Auth, Password = p });
@@ -64,7 +64,12 @@ namespace GoodByeIO.UI
                 choice("usbprompt.stop", ButtonKind.Secondary, Glyph.Power, "stop");
                 choice("usbprompt.reset", ButtonKind.Ghost, Glyph.Lock, "reset");
             }
-            add("usbprompt.later", ButtonKind.Secondary, null).Click += (s, e) => Close();
+            add("usbprompt.later", ButtonKind.Secondary, null).Click += async (s, e) =>
+            {
+                Hide();
+                if (key) await Svc.CallAsync(new Request { Cmd = Cmd.UseKey, Source = "ignore" });
+                Close();
+            };
             error.Location = new Point(20, y); Controls.Add(error);
             ClientSize = new Size(W + 40, y + 28);
         }

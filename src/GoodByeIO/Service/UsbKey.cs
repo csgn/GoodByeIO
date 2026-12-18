@@ -11,28 +11,30 @@ namespace GoodByeIO.Service
         IReadOnlyList<DriveDto> ListDrives();
         bool Prepare(string letter, out string deviceId, out string hash);
         void Disarm();
-        /// <summary>Takili anahtar dogrulandi ve kullanicinin karari bekleniyor.</summary>
+        /// <summary>Reconnects the key drive once the blocks are gone (so its drive letter appears).</summary>
+        void Reconnect();
+        /// <summary>The plugged-in key is verified and the user's decision is awaited.</summary>
         bool KeyReady { get; }
-        /// <summary>Her yeni takista artar (arayuz bir kez sorsun diye).</summary>
+        /// <summary>Increases on every new insertion (so the UI asks only once).</summary>
         int KeyOfferId { get; }
     }
 
-    /// <summary>USB kurtarma anahtari dosya bicimi: baslik + 32 bayt gizli (base64). Serviste sadece SHA-256 saklanir.</summary>
+    /// <summary>USB recovery key file format: header + 32 secret bytes (base64). The service stores only the SHA-256.</summary>
     public static class UsbKeyFile
     {
         public const string FileName = "GoodByeIO.key";
-        /// <summary>Bellekteki tum GoodByeIO dosyalari bu klasordedir.</summary>
+        /// <summary>All GoodByeIO files on the drive live in this folder.</summary>
         public const string Folder = ".goodbyeio";
 
-        /// <summary>Anahtarin aranacagi yollar: yeni konum, sonra eski surumlerin kok dizindeki dosyasi.</summary>
+        /// <summary>Paths to look for the key: the new location, then the file older versions wrote to the root.</summary>
         public static string[] Paths(string root)
         {
             return new[] { System.IO.Path.Combine(root, Folder, FileName), System.IO.Path.Combine(root, FileName) };
         }
         const string Header = "GOODBYEIO-KEY v2", PlainHeader = "GOODBYEIO-KEY v1";
 
-        // Gizli deger bellegin aygit kimligiyle sifrelenir: dosya duz metin degildir ve baska bellege
-        // kopyalaninca acilmaz. Parola istenemez (anahtar, parola kayboldugunda kullanilir).
+        // The secret is encrypted with the drive's device identity: the file is not plain text and does not open when
+        // copied to another drive. No password can be asked (the key is for when the password is lost).
         static string Passphrase(string deviceId) { return "GoodByeIO.key|" + (deviceId ?? "").ToUpperInvariant(); }
 
         public static string Build(out string hashB64, string deviceId)
@@ -55,7 +57,7 @@ namespace GoodByeIO.Service
             if (string.IsNullOrEmpty(content) || string.IsNullOrEmpty(expectedHashB64) || content.Length > 4096) return false;
             var lines = content.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
             if (lines.Length < 2) return false;
-            var secret = lines[0].Trim() == PlainHeader ? lines[1].Trim() // eski surumlerin anahtari
+            var secret = lines[0].Trim() == PlainHeader ? lines[1].Trim() // key from older versions
                 : lines[0].Trim() == Header ? Sealed.Open("GOODBYEIO-SEALED v1\r\n" + lines[1].Trim(), Passphrase(deviceId)) : null;
             if (secret == null) return false;
             var a = HashOf(secret);

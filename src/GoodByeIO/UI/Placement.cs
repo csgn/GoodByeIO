@@ -7,7 +7,7 @@ namespace GoodByeIO.UI
 {
     public enum TaskbarEdge { Unknown = -1, Left = 0, Top = 1, Right = 2, Bottom = 3 }
 
-    /// <summary>Pencereyi gorev cubugunun konumuna gore bildirim alanina yakin yerlestirir.</summary>
+    /// <summary>Places the window near the notification area, according to the taskbar position.</summary>
     public static class Placement
     {
         public static Point Compute(Rectangle screen, Rectangle taskbar, TaskbarEdge edge, Size size, int margin)
@@ -31,7 +31,7 @@ namespace GoodByeIO.UI
         struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint uCallbackMessage; public uint uEdge; public RECT rc; public IntPtr lParam; }
         [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
 
-        /// <summary>Gercek gorev cubuguna gore konum.</summary>
+        /// <summary>Position based on the actual taskbar.</summary>
         public static Point ForCurrentTaskbar(Size size)
         {
             try

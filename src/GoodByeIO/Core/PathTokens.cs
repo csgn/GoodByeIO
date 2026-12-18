@@ -2,7 +2,7 @@ using System;
 
 namespace GoodByeIO.Core
 {
-    /// <summary>Kullaniciya ozel yollari %USERPROFILE% ile saklar; boylece baska hesap ve bilgisayarda da gecerli olur.</summary>
+    /// <summary>Stores per-user paths with %USERPROFILE% so they stay valid for other accounts and computers.</summary>
     public static class PathTokens
     {
         public const string Token = "%USERPROFILE%";

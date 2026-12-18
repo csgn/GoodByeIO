@@ -3,7 +3,7 @@ using GoodByeIO.Core;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Bellekteki dogru ayar kopyasi; kayit defteri bunun aynasidir.</summary>
+    /// <summary>The authoritative in-memory copy of the settings; the registry mirrors it.</summary>
     public class ConfigStore
     {
         readonly IRegistry _reg;
@@ -21,7 +21,7 @@ namespace GoodByeIO.Service
             var h = Changed; if (h != null) h();
         }
 
-        /// <summary>Kayit defterindeki ayarlar disaridan degistiyse bellekteki kopyayi geri yazar.</summary>
+        /// <summary>If the settings in the registry were changed from outside, writes the in-memory copy back.</summary>
         public bool RepairIfTampered()
         {
             lock (_lock)

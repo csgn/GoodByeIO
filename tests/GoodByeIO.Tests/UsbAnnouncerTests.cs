@@ -21,10 +21,10 @@ public class UsbAnnouncerTests
     {
         var a = new UsbAnnouncer();
         a.Created("D:");
-        // parola penceresi acikken tarama olur; dosya henuz yok ama bellek takili
+        // a scan happens while the password window is open; no file yet but the drive is plugged in
         Assert.Null(a.Fresh(None, new[] { @"D:\" }));
         Assert.Null(a.Fresh(new[] { Config }, new[] { @"D:\" }));
-        Assert.Null(a.Fresh(None, None)); // cikarildi
+        Assert.Null(a.Fresh(None, None)); // removed
         Assert.Equal(Config, a.Fresh(new[] { Config }, new[] { @"D:\" }));
     }
 }

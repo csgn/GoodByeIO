@@ -5,7 +5,7 @@ using Xunit;
 
 public class TrayInstanceTests
 {
-    // Her "surec" kendi is parcaciginda: mutex sahipligi is parcacigina baglidir.
+    // Each "process" is on its own thread: mutex ownership belongs to the thread.
     class Proc
     {
         readonly ManualResetEvent _exit = new ManualResetEvent(false);
@@ -13,11 +13,11 @@ public class TrayInstanceTests
         public bool Runs;
         readonly Thread _t;
 
-        public Proc(string name, bool background)
+        public Proc(string name, string version, bool installed = false, Action stopStale = null)
         {
             _t = new Thread(() =>
             {
-                using (var i = TrayInstance.Acquire(name, background))
+                using (var i = TrayInstance.Acquire(name, version, installed, stopStale ?? (() => { })))
                 {
                     Runs = i != null;
                     Decided.Set();
@@ -25,6 +25,7 @@ public class TrayInstanceTests
                 }
             }) { IsBackground = true };
             _t.Start();
+            Assert.True(Decided.WaitOne(8000)); // no copy ever stays waiting
         }
 
         public void Exit() { _exit.Set(); _t.Join(5000); }
@@ -33,35 +34,54 @@ public class TrayInstanceTests
     static string Name() { return "gbio-test-" + Guid.NewGuid().ToString("N"); }
 
     [Fact]
-    public void ServiceStartedTray_WaitsForTheOldOne_ThenTakesOver()
+    public void SecondCopyOfSameVersion_ExitsAtOnce_AndStopsNothing()
     {
         var name = Name();
-        var old = new Proc(name, false);
-        Assert.True(old.Decided.WaitOne(3000)); Assert.True(old.Runs);
-        var fresh = new Proc(name, true);
-        Assert.False(fresh.Decided.WaitOne(500)); // cikmiyor, bekliyor
+        var first = new Proc(name, "2", true);
+        int stops = 0;
+        var second = new Proc(name, "2", true, () => stops++);
+        Assert.True(first.Runs); Assert.False(second.Runs); Assert.Equal(0, stops);
+        first.Exit();
+    }
 
-        old.Exit();
-
-        Assert.True(fresh.Decided.WaitOne(3000));
+    [Fact]
+    public void InstalledNewVersion_ReplacesTheOldOne()
+    {
+        var name = Name();
+        var old = new Proc(name, "1", true);
+        var fresh = new Proc(name, "2", true, () => old.Exit());
         Assert.True(fresh.Runs);
         fresh.Exit();
     }
 
     [Fact]
-    public void OnlyOneStandby_AndUserLaunchNeverWaits()
+    public void CopyRunFromElsewhere_NeverReplaces()
     {
         var name = Name();
-        var running = new Proc(name, false);
-        running.Decided.WaitOne(3000);
-        var standby = new Proc(name, true);
-        Thread.Sleep(300);
-        var second = new Proc(name, true);
-        var user = new Proc(name, false);
-        Assert.True(second.Decided.WaitOne(3000)); Assert.False(second.Runs);
-        Assert.True(user.Decided.WaitOne(3000)); Assert.False(user.Runs);
-        running.Exit();
-        Assert.True(standby.Decided.WaitOne(3000));
-        standby.Exit();
+        var old = new Proc(name, "1", true);
+        int stops = 0;
+        var other = new Proc(name, "2", false, () => stops++);
+        Assert.False(other.Runs); Assert.Equal(0, stops);
+        old.Exit();
+    }
+
+    [Fact]
+    public void AfterExit_TheNextCopyRuns()
+    {
+        var name = Name();
+        new Proc(name, "2", true).Exit();
+        var next = new Proc(name, "2", true);
+        Assert.True(next.Runs);
+        next.Exit();
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files\GoodByeIO\GoodByeIO.exe", true)]
+    [InlineData(@"C:\Program Files\GoodByeIO\GoodByeIO.exe.old", true)] // old copy renamed during an update
+    [InlineData(@"C:\Users\a\Downloads\GoodByeIO.exe", false)]
+    [InlineData(null, false)]
+    public void OnlyCopiesFromTheInstallFolderCount(string path, bool expected)
+    {
+        Assert.Equal(expected, TrayInstance.IsInstalledCopy(path, @"C:\Program Files\GoodByeIO"));
     }
 }

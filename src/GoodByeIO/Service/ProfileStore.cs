@@ -5,12 +5,12 @@ using GoodByeIO.Core;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Kullanici (SID) basina kisitlama profili. Atanmamis kullanici 'default' profiline duser.</summary>
+    /// <summary>Restriction profile per user (SID). Unassigned users fall back to the 'default' profile.</summary>
     public class ProfileStore
     {
         public const string Path = @"SOFTWARE\GoodByeIO\Profiles";
         public const string DefaultSid = "default";
-        static readonly string[] Suffixes = { "|c", "|d", "|a", "|f", "|r", "|s" };
+        static readonly string[] Suffixes = { "|c", "|d", "|a", "|f", "|r", "|s", "|x", "|t" };
         readonly IRegistry _reg;
 
         public ProfileStore(IRegistry reg) { _reg = reg; }
@@ -24,7 +24,7 @@ namespace GoodByeIO.Service
             return Profile.Default();
         }
 
-        /// <summary>Uygulanacak profil: yonetici kisitlamalardan muaftir.</summary>
+        /// <summary>Profile to apply: administrators are exempt from restrictions.</summary>
         public Profile Effective(string sid, RoleStore roles)
         {
             if (roles.IsConfigured && sid != null && roles.GetRole(sid) == Role.Admin) return Profile.Unrestricted();
@@ -39,6 +39,8 @@ namespace GoodByeIO.Service
             _reg.SetString(Path, sid + "|f", string.Join("|", p.Folders));
             _reg.SetString(Path, sid + "|r", string.Join("|", p.Drives));
             _reg.SetString(Path, sid + "|s", p.AllowShell ? "1" : "0");
+            _reg.SetString(Path, sid + "|x", string.Join("|", p.AllowedDevices));
+            _reg.SetString(Path, sid + "|t", string.Join("|", p.AllowedTools));
         }
 
         public void Remove(string sid) { foreach (var x in Suffixes) _reg.Delete(Path, sid + x); }
@@ -61,7 +63,8 @@ namespace GoodByeIO.Service
                 .Select(x => { Category v; return Enum.TryParse(x.Trim(), out v) && Enum.IsDefined(typeof(Category), v) ? (Category?)v : null; })
                 .Where(x => x.HasValue).Select(x => x.Value);
             return new Profile(c, Split(_reg.GetString(Path, sid + "|d")), Split(_reg.GetString(Path, sid + "|a")),
-                Split(_reg.GetString(Path, sid + "|f")), Split(_reg.GetString(Path, sid + "|r")), _reg.GetString(Path, sid + "|s") == "1");
+                Split(_reg.GetString(Path, sid + "|f")), Split(_reg.GetString(Path, sid + "|r")), _reg.GetString(Path, sid + "|s") == "1",
+                Split(_reg.GetString(Path, sid + "|x")), Split(_reg.GetString(Path, sid + "|t")));
         }
     }
 }

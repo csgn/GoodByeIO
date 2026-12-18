@@ -10,7 +10,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Kisitli kullanicinin "neler acik, neler kapali" gorunumu (tepsi penceresi ve giris ekrani ortak).</summary>
+    /// <summary>The restricted user's "what is open, what is blocked" view (shared by the tray window and the sign-in screen).</summary>
     public class InfoView : FlowLayoutPanel
     {
         readonly int _w;
@@ -47,7 +47,7 @@ namespace GoodByeIO.UI
             Add(new TextLabel(Strings.T(key), 9.5f, true, Theme.Muted) { Size = new Size(_w, 22) }, 4);
         }
 
-        // ---------------- bolumler ----------------
+        // ---------------- sections ----------------
 
         void Apps(string[] paths)
         {
@@ -67,7 +67,7 @@ namespace GoodByeIO.UI
             foreach (var name in p.Categories ?? new string[0])
             {
                 Category c;
-                if (Enum.TryParse(name, out c)) chips.Add(new Chip(GroupCard.GlyphFor(c), Strings.T("cat." + c)));
+                if (Enum.TryParse(name, out c)) chips.Add(new Chip(HomePage.GlyphFor(c), Strings.T("cat." + c)));
             }
             foreach (var d in p.Drives ?? new string[0]) chips.Add(new Chip(Glyph.Disc, Strings.T("info.disk", d)));
             if (!p.AllowShell) chips.Add(new Chip(Glyph.Key, Strings.T("info.shell")));
@@ -109,7 +109,7 @@ namespace GoodByeIO.UI
             catch { return null; }
         }
 
-        /// <summary>Ustteki durum seridi: kalkan + durum.</summary>
+        /// <summary>Status strip at the top: shield + state.</summary>
         class Banner : DrawnControl
         {
             readonly bool _active;
@@ -130,14 +130,14 @@ namespace GoodByeIO.UI
             }
         }
 
-        /// <summary>Engellenen bir sey: kirmizimsi etiket.</summary>
+        /// <summary>One blocked thing: a reddish tag.</summary>
         class Chip : DrawnControl
         {
             readonly Glyph _glyph;
             public Chip(Glyph glyph, string text)
             {
                 _glyph = glyph; Text = text; Font = Theme.Ui(9f, true);
-                Size = new Size(TextRenderer.MeasureText(text, Font).Width + 42, 32);
+                Size = new Size(TextRenderer.MeasureText(text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width + 42, 32);
             }
 
             protected override void OnPaint(PaintEventArgs e)
@@ -145,7 +145,7 @@ namespace GoodByeIO.UI
                 var red = Color.FromArgb(153, 27, 27);
                 Theme.FillRounded(e.Graphics, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 16, Color.FromArgb(254, 242, 242), Color.FromArgb(254, 202, 202));
                 Theme.DrawGlyph(e.Graphics, _glyph, new RectangleF(8, 0, 22, Height), red, 9.5f);
-                TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(32, 0, Width - 34, Height), red, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(32, 0, Width - 34, Height), red, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
             }
         }
     }

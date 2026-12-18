@@ -5,20 +5,20 @@ using System.Security.Principal;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Klasore "reddet" kurali ekler/kaldirir; sirasi bozuk izin listelerini once duzeltir.</summary>
+    /// <summary>Adds/removes a "deny" rule on a folder; fixes non-canonical permission lists first.</summary>
     public static class DenyAcl
     {
         public static void Edit(string path, SecurityIdentifier sid, FileSystemRights rights, bool add)
         {
             var dir = new DirectoryInfo(path);
             var sec = dir.GetAccessControl(AccessControlSections.Access);
-            if (!sec.AreAccessRulesCanonical) sec = Canonical(sec); // .NET sirasi bozuk listeyi degistirmeyi reddeder
+            if (!sec.AreAccessRulesCanonical) sec = Canonical(sec); // .NET refuses to modify a non-canonical list
             var rule = new FileSystemAccessRule(sid, rights, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny);
             if (add) sec.AddAccessRule(rule); else sec.RemoveAccessRule(rule);
             dir.SetAccessControl(sec);
         }
 
-        // Windows'un bekledigi sira: acik reddet, acik izin ver, sonra miras alinanlar.
+        // The order Windows expects: explicit deny, explicit allow, then inherited.
         static DirectorySecurity Canonical(DirectorySecurity sec)
         {
             var raw = new RawSecurityDescriptor(sec.GetSecurityDescriptorBinaryForm(), 0);

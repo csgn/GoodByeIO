@@ -10,7 +10,7 @@ using GoodByeIO.Service;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Ayar satiri: ikon, baslik, alt metin, sagda kontrol veya ok.</summary>
+    /// <summary>Settings row: icon, title, subtitle, control or arrow on the right.</summary>
     public class SettingRow : Card
     {
         public SettingRow(Glyph glyph, string title, string sub, Control right, int width, Action onClick = null, Color? glyphColor = null)
@@ -238,7 +238,7 @@ namespace GoodByeIO.UI
         void ShowRemoveMaster()
         {
             _removeMaster.Visible = _drives.SelectedIndex >= 0 && _drives.SelectedIndex < _list.Length && _list[_drives.SelectedIndex].HasMaster;
-            // Kayip/baska bir bellekteki anahtari bellek olmadan da iptal edebilmek icin.
+            // So a key that is lost or on another drive can be revoked without the drive.
             _remove.Visible = _keyConfigured && !_removeMaster.Visible;
         }
 

@@ -8,9 +8,9 @@ namespace GoodByeIO.Service
     public enum Role { Admin, Viewer, Blocked }
 
     /// <summary>
-    /// Windows hesabi (SID) -> rol. HKLM\SOFTWARE\GoodByeIO\Roles altinda saklanir.
-    /// Hic rol atanmamissa (legacy) herkes Admin sayilir; herhangi bir rol atanınca
-    /// (strict) atanmamis her SID Viewer (kisitli) sayilir. Admin kisitlamalardan muaftir.
+    /// Windows account (SID) -> role, stored under HKLM\SOFTWARE\GoodByeIO\Roles.
+    /// With no role assigned at all (legacy) everyone is Admin; once any role is assigned
+    /// (strict) every unassigned SID is Viewer (restricted). Admin is exempt from restrictions.
     /// </summary>
     public class RoleStore
     {

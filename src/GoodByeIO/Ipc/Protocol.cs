@@ -36,7 +36,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public bool PasswordSet;
         [DataMember] public bool HasRecovery;
         [DataMember] public bool SessionLocked;
-        [DataMember] public ProfileDto Profile; // cagiran kullaniciya uygulanan kisitlamalar
+        [DataMember] public ProfileDto Profile; // restrictions applying to the calling user
         [DataMember] public SettingsDto Settings;
         [DataMember] public bool DeviceControlSupported;
         [DataMember] public bool UsbKeyConfigured;
@@ -45,9 +45,10 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Role;
         [DataMember] public bool Monitoring;
         [DataMember] public bool KeyOffer;
-        [DataMember] public bool Paused;   // anahtar takili oldugu icin durduruldu
-        [DataMember] public int ResumeId;  // anahtar cikarilip koruma geri geldikce artar
+        [DataMember] public bool Paused;   // paused because the key is plugged in
+        [DataMember] public int ResumeId;  // increases each time the key is removed and protection comes back
         [DataMember] public int KeyOfferId;
+        [DataMember] public int KeyAnsweredId; // the last insertion the user has answered
         [DataMember] public int ViolationId;
         [DataMember] public string ViolationKind;
         [DataMember] public string ActiveSid;
@@ -85,7 +86,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public bool Disabled;
         [DataMember] public bool Managed;
         [DataMember] public string Role;
-        [DataMember] public bool IsCurrent; // istegi yapan yonetici
+        [DataMember] public bool IsCurrent; // the administrator making the request
     }
 
     [DataContract] public class DriveDto
@@ -94,7 +95,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Label;
         [DataMember] public string DeviceId;
         [DataMember] public string Size;
-        [DataMember] public bool HasMaster; // bellekte Master USB dosyalari var
+        [DataMember] public bool HasMaster; // the drive holds Master USB files
     }
 
     [DataContract] public class ProfileDto
@@ -105,6 +106,8 @@ namespace GoodByeIO.Ipc
         [DataMember] public string[] Folders;
         [DataMember] public string[] Drives;
         [DataMember] public bool AllowShell;
+        [DataMember] public string[] AllowedDevices;
+        [DataMember] public string[] AllowedTools;
     }
 
     [DataContract] public class AppDto
@@ -122,8 +125,8 @@ namespace GoodByeIO.Ipc
     [DataContract] public class Request
     {
         [DataMember] public string Cmd;
-        [DataMember] public string Source; // Master USB'ye yazilacak ayarlar: "all", "default" ya da hesap SID'i
-        [DataMember] public string MasterPassword; // Master USB yapilandirmasini acan parola
+        [DataMember] public string Source; // settings to write to the Master USB: "all", "default" or an account SID
+        [DataMember] public string MasterPassword; // password that opens the Master USB configuration
         [DataMember] public string Token;
         [DataMember] public string Password;
         [DataMember] public string NewPassword;
@@ -155,7 +158,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Sid;
         [DataMember] public ProfileDto Profile;
         [DataMember] public AppDto[] Apps;
-        [DataMember] public bool ReplaceAll; // yukleme tum hesaplarin kisitlamalarini degistirir
+        [DataMember] public bool ReplaceAll; // importing changes the restrictions of every account
 
         public static Response Fail(string err) { return new Response { Ok = false, Error = err }; }
         public static Response Success() { return new Response { Ok = true }; }

@@ -31,7 +31,7 @@ public class LoggerTests
     [Fact]
     public void UnwritableFile_DoesNotThrow_KeepsMemoryEntries()
     {
-        var log = new Logger("Z:\\yok\\yok\\a:b?.log");
+        var log = new Logger("Z:\\missing\\missing\\a:b?.log");
         log.Error("boom");
         Assert.Contains(log.Entries, e => e.Message == "boom");
     }

@@ -9,8 +9,8 @@ using GoodByeIO.Core;
 namespace GoodByeIO.Service
 {
     /// <summary>
-    /// Internetsiz (zip) guncelleme: zip dogrulanir, gecici klasore acilir; dosyalar --apply-update ile degistirilir.
-    /// Eski dosyalar yedeklenir, yeni surum acilmazsa geri konur.
+    /// Offline (zip) update: the zip is verified and extracted to a temp folder; files are replaced with --apply-update.
+    /// Old files are backed up and put back if the new version does not start.
     /// </summary>
     public static class Updater
     {
@@ -30,7 +30,7 @@ namespace GoodByeIO.Service
             return z.Entries.FirstOrDefault(e => string.Equals(e.FullName, name, StringComparison.OrdinalIgnoreCase));
         }
 
-        /// <summary>Yalnizca bilinen dosyalar yeni bir gecici klasore acilir; exe yolunu dondurur (hata: null).</summary>
+        /// <summary>Extracts only the known files into a new temp folder; returns the exe path (null on failure).</summary>
         public static string Extract(string zipPath)
         {
             try
@@ -52,7 +52,7 @@ namespace GoodByeIO.Service
             catch { return null; }
         }
 
-        /// <summary>Zip kokunde gercek bir GoodByeIO.exe var mi? Varsa surumunu dondurur.</summary>
+        /// <summary>Is there a real GoodByeIO.exe at the root of the zip? If so returns its version.</summary>
         public static bool ValidateZip(string zipPath, out string version)
         {
             version = null;
@@ -70,10 +70,10 @@ namespace GoodByeIO.Service
 
         public class Package { public string Path, Version; }
 
-        // Ayni dosyayi her taramada yeniden acmamak icin (yol + boyut + tarih).
+        // So the same file is not reopened on every scan (path + size + date).
         static readonly System.Collections.Generic.Dictionary<string, string> Versions = new System.Collections.Generic.Dictionary<string, string>();
 
-        /// <summary>Klasordeki zip'lerden, verilen surumden daha yeni olan en yuksek surumlu paket (yoksa null).</summary>
+        /// <summary>The highest-versioned package among the folder's zips that is newer than the given version (or null).</summary>
         public static Package FindNewer(string folder, string current)
         {
             Package best = null;
@@ -92,11 +92,11 @@ namespace GoodByeIO.Service
                         best = new Package { Path = zip, Version = version };
                 }
             }
-            catch (Exception) { } // bellek cikarilmis olabilir
+            catch (Exception) { } // the drive may have been removed
             return best;
         }
 
-        /// <summary>Yeni dosyalari yerine koyar; eskiler ".old" olur. Calisan exe silinemez ama adi degistirilebilir.</summary>
+        /// <summary>Puts the new files in place; old ones become ".old". A running exe cannot be deleted but can be renamed.</summary>
         public static void Swap(string srcDir, string installDir)
         {
             foreach (var name in Files)
@@ -109,7 +109,7 @@ namespace GoodByeIO.Service
                     var old = dst + ".old";
                     if (File.Exists(old))
                     {
-                        // Onceki surumu hala calistiran bir tepsi varsa dosya silinemez; kenara alinir.
+                        // A tray still running the previous version keeps the file from being deleted; move it aside.
                         try { File.Delete(old); }
                         catch (Exception) { File.Move(old, old + "-" + Guid.NewGuid().ToString("N")); }
                     }
@@ -130,7 +130,7 @@ namespace GoodByeIO.Service
             }
         }
 
-        /// <summary>--apply-update: servisi durdurur, dosyalari degistirir, baslatir; acilmazsa eski surume doner.</summary>
+        /// <summary>--apply-update: stops the service, replaces the files, starts it; reverts to the old version if it does not start.</summary>
         public static int ApplyUpdate(string installDir)
         {
             var log = new Logger(GoodByeService.LogPath);
@@ -142,7 +142,7 @@ namespace GoodByeIO.Service
                 try
                 {
                     Swap(srcDir, installDir);
-                    Installer.StartService(); // yeniden baslayan servis tepsiyi kullanici oturumunda acar
+                    Installer.StartService(); // the restarted service opens the tray in the user's session
                     if (Installer.IsRunning()) { log.Info("Updated to " + CurrentVersion + "."); return 0; }
                     log.Error("Update failed: the new version did not start. Restoring the previous one.");
                 }

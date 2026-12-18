@@ -6,7 +6,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Master USB sihirbazi: (1) bellege hangi ayarlar yazilacak, (2) ozet ve parola.</summary>
+    /// <summary>Master USB wizard: (1) which settings to write to the drive, (2) summary and password.</summary>
     public class MasterWizardPage : Page
     {
         const string All = "all", Default = "default", Account = "account";
@@ -37,7 +37,7 @@ namespace GoodByeIO.UI
         {
             _drive = drive;
 
-            // ---- adim 1 ----
+            // ---- step 1 ----
             _choose.Controls.Add(new TextLabel(Strings.T("master.step1"), 8.5f, true, Theme.Muted) { Location = new Point(Pad, 14), Size = new Size(ContentWidth, 18) });
             _choose.Controls.Add(new TextLabel(Strings.T("master.question"), 12f, true) { Location = new Point(Pad, 34), Size = new Size(ContentWidth, 26) });
             _entries = new[] { All, Default, Account }.Select(k => new ListEntry { Tag = k, Title = Strings.T("master." + k), Sub = Strings.T("master." + k + ".sub"), Checked = k == All }).ToArray();
@@ -57,7 +57,7 @@ namespace GoodByeIO.UI
             _next.Click += (s, e) => ShowSummary();
             _choose.Controls.AddRange(new Control[] { card, _account, _none, _next });
 
-            // ---- adim 2 ----
+            // ---- step 2 ----
             _confirm.Controls.Add(new TextLabel(Strings.T("master.step2"), 8.5f, true, Theme.Muted) { Location = new Point(Pad, 14), Size = new Size(ContentWidth, 18) });
             _summaryHead = new TextLabel("", 12f, true) { Location = new Point(Pad, 34), Size = new Size(ContentWidth, 48) };
             var box = new Card { Location = new Point(Pad, 88), Size = new Size(ContentWidth, 270) };
@@ -75,7 +75,7 @@ namespace GoodByeIO.UI
 
         string Choice { get { return (string)_entries.First(e => e.Checked).Tag; } }
 
-        /// <summary>Servise gonderilecek kaynak: "all", "default" ya da hesabin SID'i.</summary>
+        /// <summary>Source sent to the service: "all", "default" or the account's SID.</summary>
         string Source
         {
             get

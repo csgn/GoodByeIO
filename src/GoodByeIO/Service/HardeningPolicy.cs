@@ -3,9 +3,9 @@ using GoodByeIO.Core;
 namespace GoodByeIO.Service
 {
     /// <summary>
-    /// Koruma aktifken makine genelinde yeni hesap acma yollarini (Microsoft hesabi ekleme ve
-    /// Ayarlar > Diger kullanicilar sayfasi) kapatir; koruma kapaninca eski haline getirir.
-    /// Guvenli Mod veya komut satiri (net user) ile asilabilir; amac normal yollari kapatmak.
+    /// While protection is active, closes the machine-wide ways of adding accounts (adding a Microsoft account and
+    /// the Settings > Other users page); restores them when protection is turned off.
+    /// Safe Mode or the command line (net user) can get around it; the aim is to close the normal routes.
     /// </summary>
     public class HardeningPolicy
     {
@@ -29,8 +29,8 @@ namespace GoodByeIO.Service
                     BackupDword(Sys, "NoConnectedUser");
                     BackupString(Exp, "SettingsPageVisibility");
                 }
-                _reg.SetDword(Sys, "NoConnectedUser", 3);     // Microsoft hesabi ekleme/kullanma engelli
-                _reg.SetString(Exp, "SettingsPageVisibility", "hide:otherusers"); // Ayarlar > Diger kullanicilar gizli
+                _reg.SetDword(Sys, "NoConnectedUser", 3);     // adding/using Microsoft accounts blocked
+                _reg.SetString(Exp, "SettingsPageVisibility", "hide:otherusers"); // Settings > Other users hidden
             }
         }
 

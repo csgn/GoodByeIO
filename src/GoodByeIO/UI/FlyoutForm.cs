@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Sayfa tabani.</summary>
+    /// <summary>Page base class.</summary>
     public class Page : Panel
     {
         public FlyoutForm Shell;
@@ -23,7 +23,7 @@ namespace GoodByeIO.UI
         protected int ContentWidth { get { return FlyoutForm.W - Pad * 2; } }
     }
 
-    /// <summary>Gorev cubuguna yaslanan, tasinamayan, ozel baslik cubuklu ana pencere.</summary>
+    /// <summary>Main window with a custom title bar, docked to the taskbar and not movable.</summary>
     public class FlyoutForm : Form
     {
         public const int W = 400, H = 660, TitleH = 48;
@@ -74,7 +74,7 @@ namespace GoodByeIO.UI
             {
                 var cp = base.CreateParams;
                 cp.ClassStyle |= 0x20000;    // CS_DROPSHADOW
-                cp.ExStyle |= 0x80;          // WS_EX_TOOLWINDOW: Alt+Tab'da gorunmez
+                cp.ExStyle |= 0x80;          // WS_EX_TOOLWINDOW: hidden from Alt+Tab
                 return cp;
             }
         }
@@ -90,7 +90,7 @@ namespace GoodByeIO.UI
         protected override void WndProc(ref Message m)
         {
             const int WM_SYSCOMMAND = 0x112, SC_MOVE = 0xF010, WM_DEVICECHANGE = 0x219;
-            if (m.Msg == WM_SYSCOMMAND && ((int)m.WParam & 0xFFF0) == SC_MOVE) return; // tasinamaz
+            if (m.Msg == WM_SYSCOMMAND && ((int)m.WParam & 0xFFF0) == SC_MOVE) return; // not movable
             if (m.Msg == WM_DEVICECHANGE) { _deviceDebounce.Stop(); _deviceDebounce.Start(); }
             base.WndProc(ref m);
         }
@@ -113,7 +113,7 @@ namespace GoodByeIO.UI
         {
             if (Overlay.Visible) return;
             Hide();
-            Svc.Token = null; // her acilista parola istenir
+            Svc.Token = null; // the password is asked on every open
         }
 
         public void Reset(Page p) { while (_history.Count > 0) _history.Pop().Dispose(); ShowPage(p); }
@@ -158,7 +158,7 @@ namespace GoodByeIO.UI
 
         public void SetViewer(bool v) { if (ViewerMode == v) return; ViewerMode = v; UpdateChrome(); }
 
-        /// <summary>Belirtec suresi dolduysa parola sayfasina doner.</summary>
+        /// <summary>Goes back to the password page if the token has expired.</summary>
         public bool HandleAuthError(Ipc.Response r)
         {
             if (r == null || r.Error != Ipc.Err.Auth) return false;

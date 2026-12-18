@@ -8,7 +8,7 @@ using GoodByeIO.Core;
 using GoodByeIO.Service;
 using Xunit;
 
-// Gercek Windows davranisina dayanan hatalar: WMI sorgusu, SCM baslangic turu, bozuk siralanmis izin listesi.
+// Bugs that depend on real Windows behaviour: WMI query, SCM start type, a non-canonical permission list.
 public class WindowsBehaviourTests
 {
     [Fact]
@@ -41,7 +41,7 @@ public class WindowsBehaviourTests
         var guests = new SecurityIdentifier(WellKnownSidType.BuiltinGuestsSid, null);
         var broken = new DirectorySecurity();
         broken.SetSecurityDescriptorSddlForm("D:P(A;OICI;FA;;;" + me + ")(D;OICI;CC;;;BU)", AccessControlSections.Access);
-        // Kendimizi kilitlememek icin reddedilen grup, sonradan hemen kaldirilan bir izinle sinanir.
+        // The denied group is one added to an allow that is removed right after, so we do not lock ourselves out.
         dir.SetAccessControl(broken);
         try
         {

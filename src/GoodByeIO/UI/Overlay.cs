@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Aktif/pasif gecisinde adim adim ilerleme gosteren tam sayfa yukleme ekrani.</summary>
+    /// <summary>Full-page loading screen showing step-by-step progress while turning protection on/off.</summary>
     public class Overlay : Panel
     {
         readonly FlyoutForm _shell;
@@ -49,7 +49,7 @@ namespace GoodByeIO.UI
             }
         }
 
-        /// <summary>Yeni bir islem baslatir.</summary>
+        /// <summary>Starts a new operation.</summary>
         public void Begin(string titleKey)
         {
             foreach (var r in _rows) r.Dispose();

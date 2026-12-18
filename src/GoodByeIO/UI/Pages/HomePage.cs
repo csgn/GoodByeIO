@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using GoodByeIO.Core;
@@ -9,11 +10,11 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Tek buyuk aktif/pasif dugmesi.</summary>
+    /// <summary>The single large on/off button.</summary>
     public class HeroToggle : DrawnControl
     {
         public bool Active;
-        public HeroToggle() { Size = new Size(FlyoutForm.W - 40, 118); Cursor = Cursors.Hand; }
+        public HeroToggle() { Size = new Size(FlyoutForm.W - 40, 72); Cursor = Cursors.Hand; }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -24,12 +25,12 @@ namespace GoodByeIO.UI
             if (Hover) { c1 = Theme.Blend(c1, Color.White, 0.06f); c2 = Theme.Blend(c2, Color.White, 0.06f); }
             using (var path = Theme.Rounded(r, 14))
             using (var b = new LinearGradientBrush(r, c1, c2, 20f)) g.FillPath(b, path);
-            Theme.DrawShield(g, new RectangleF(22, 30, 46, 54), Color.FromArgb(Active ? 255 : 200, Color.White), Active ? Theme.Success : Theme.Off, Active);
-            TextRenderer.DrawText(g, Strings.T(Active ? "home.on.title" : "home.off.title"), Theme.Ui(13.5f, true),
-                new Rectangle(84, 28, Width - 170, 28), Color.White, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            Theme.DrawShield(g, new RectangleF(18, 16, 34, 40), Color.FromArgb(Active ? 255 : 200, Color.White), Active ? Theme.Success : Theme.Off, Active);
+            TextRenderer.DrawText(g, Strings.T(Active ? "home.on.title" : "home.off.title"), Theme.Ui(12f, true),
+                new Rectangle(66, 12, Width - 150, 26), Color.White, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, Strings.T(Active ? "home.on.sub" : "home.off.sub"), Theme.Ui(9f),
-                new Rectangle(84, 58, Width - 170, 40), Color.FromArgb(225, 255, 255, 255), TextFormatFlags.Left | TextFormatFlags.WordBreak);
-            // buyuk anahtar
+                new Rectangle(66, 40, Width - 150, 22), Color.FromArgb(225, 255, 255, 255), TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            // large switch
             var sw = new RectangleF(Width - 78, (Height - 32) / 2f, 58, 32);
             using (var path = Theme.Rounded(sw, 16))
             using (var b = new SolidBrush(Color.FromArgb(Active ? 255 : 70, Color.White))) g.FillPath(b, path);
@@ -38,109 +39,13 @@ namespace GoodByeIO.UI
         }
     }
 
-    /// <summary>Bir cihaz grubu karti: grup anahtari + acilabilir cihaz listesi.</summary>
-    public class GroupCard : Card
-    {
-        public readonly Category Category;
-        readonly IconBadge _badge = new IconBadge();
-        readonly TextLabel _title, _sub;
-        readonly ToggleSwitch _toggle = new ToggleSwitch();
-        readonly IconButton _chevron = new IconButton { GlyphColor = Theme.Muted, HoverColor = Color.FromArgb(241, 245, 249), Size = new Size(28, 28), GlyphSize = 8.5f };
-        readonly Panel _rows = new Panel { BackColor = Theme.Surface };
-        bool _expanded;
-        public event Action<Category, bool> GroupToggled;
-        public event Action<string, bool> DeviceToggled;
-        public const int HeaderH = 68, RowH = 46;
-
-        public static Glyph GlyphFor(Category c)
-        {
-            switch (c)
-            {
-                case Category.CdDvd: return Glyph.Disc; case Category.Phones: return Glyph.Phone; case Category.Printers: return Glyph.Printer;
-                case Category.Network: return Glyph.Network; case Category.Bluetooth: return Glyph.Bluetooth; case Category.Camera: return Glyph.Camera; case Category.Audio: case Category.Microphone: return Glyph.Audio; case Category.Screenshot: return Glyph.Screenshot;
-                default: return Glyph.Usb;
-            }
-        }
-
-        public GroupCard(Category c, int width)
-        {
-            Category = c; Width = width;
-            _badge.Glyph = GlyphFor(c); _badge.Location = new Point(14, 15);
-            _title = new TextLabel(Strings.T("cat." + c), 10.5f, true) { Location = new Point(62, 14), Size = new Size(width - 150, 22) };
-            _sub = new TextLabel("", 8.5f, false, Theme.Muted) { Location = new Point(62, 36), Size = new Size(width - 150, 20) };
-            _toggle.Location = new Point(width - 60, 22);
-            _chevron.Location = new Point(width - 92, 20); _chevron.Glyph = Glyph.ChevronDown;
-            _rows.Location = new Point(12, HeaderH); _rows.Width = width - 24;
-            _toggle.CheckedChanged += (s, e) => { var h = GroupToggled; if (h != null) h(Category, _toggle.Checked); };
-            _chevron.Click += (s, e) => { _expanded = !_expanded; _chevron.Glyph = _expanded ? Glyph.ChevronUp : Glyph.ChevronDown; Relayout(); };
-            Controls.AddRange(new Control[] { _badge, _title, _sub, _toggle, _chevron, _rows });
-        }
-
-        public void Bind(bool groupOn, bool groupChanged, bool active, IList<DeviceDto> devices, ISet<string> stagedDevices, ISet<string> savedDevices, bool perDeviceSupported)
-        {
-            _toggle.SetChecked(groupOn, false);
-            _badge.Fill = groupOn ? (active ? Theme.SuccessSoft : Theme.AccentSoft) : Color.FromArgb(241, 245, 249);
-            _badge.GlyphColor = groupOn ? (active ? Theme.Success : Theme.Accent) : Theme.Muted;
-            _badge.Invalidate();
-            Stroke = groupChanged ? Theme.Warning : Theme.Border;
-            var subtitle = Strings.T("catsub." + Category);
-            if (Category == Category.Bluetooth && groupOn) subtitle = Strings.T("home.bluetooth.warn");
-            else if (devices.Count > 0) subtitle = Strings.T("home.devices.count", devices.Count);
-            _sub.Text = subtitle;
-            _sub.ForeColor = (Category == Category.Bluetooth && groupOn) ? Theme.Warning : Theme.Muted;
-            _chevron.Visible = devices.Count > 0;
-
-            foreach (Control old in _rows.Controls.Cast<Control>().ToList()) old.Dispose();
-            _rows.Controls.Clear();
-            int y = 0;
-            foreach (var d in devices)
-            {
-                var row = new Panel { Location = new Point(0, y), Size = new Size(_rows.Width, RowH), BackColor = Theme.Surface };
-                row.Paint += (s, e) => { using (var p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, 0, 0, row.Width, 0); };
-                bool staged = stagedDevices.Contains(d.Id);
-                bool changed = staged != savedDevices.Contains(d.Id);
-                var name = new TextLabel(d.Name ?? d.Id, 9.5f) { Location = new Point(6, 5), Size = new Size(row.Width - 80, 20), AutoEllipsis = true };
-                // Koruma kapaliyken "engelli" degil "engellenecek" yazilir.
-                string state = groupOn ? Strings.T(active ? "home.bygroup" : "home.bygroup.off")
-                    : staged ? Strings.T(active ? "home.device.blocked" : "home.device.blocked.off") : Strings.T("home.device.allowed");
-                var st = new TextLabel(state, 8.5f, false, changed ? Theme.Warning : groupOn || staged ? (active ? Theme.Danger : Theme.Muted) : Theme.Success) { Location = new Point(6, 24), Size = new Size(row.Width - 80, 18) };
-                var tip = new ToolTip(); tip.SetToolTip(name, d.Id);
-                if (GoodByeIO.Core.Rules.ClassBlock(Category))
-                {
-                    row.Controls.AddRange(new Control[] { name, st });
-                }
-                else
-                {
-                    var t = new ToggleSwitch { Location = new Point(row.Width - 50, 11) };
-                    t.SetChecked(groupOn || staged, false);
-                    t.Enabled = !groupOn && perDeviceSupported;
-                    if (!perDeviceSupported) tip.SetToolTip(t, Strings.T("home.device.unsupported"));
-                    var id = d.Id;
-                    t.CheckedChanged += (s, e) => { var h = DeviceToggled; if (h != null) h(id, t.Checked); };
-                    row.Controls.AddRange(new Control[] { name, st, t });
-                }
-                _rows.Controls.Add(row);
-                y += RowH;
-            }
-            _rows.Height = y;
-            Relayout();
-        }
-
-        void Relayout()
-        {
-            _rows.Visible = _expanded && _rows.Controls.Count > 0;
-            Height = HeaderH + (_rows.Visible ? _rows.Height + 8 : 0);
-            Invalidate();
-        }
-    }
-
-    /// <summary>Yonetici ana sayfasi: koruma anahtari, kullanici secici ve secilen kullanicinin kisitlamalari.</summary>
+    /// <summary>Administrator home page: protection switch, user picker and the chosen user's restrictions.</summary>
     public class HomePage : Page
     {
         class Target : IAvatarItem
         {
             public string Sid, Name, Note;
-            public bool Everyone;
+            public bool Everyone, Blocked;
             public string Title { get { return Name; } }
             public string Subtitle { get { return Note; } }
             public string Initial { get { return Everyone ? null : Avatar.InitialOf(Name); } }
@@ -151,13 +56,17 @@ namespace GoodByeIO.UI
 
         readonly HeroToggle _hero = new HeroToggle();
         readonly DropDown _user = new DropDown();
+        readonly DropDown _preset = new DropDown();
+        readonly TabStrip _tabs = new TabStrip(Strings.T("tab.devices"), Strings.T("tab.programs"), Strings.T("tab.files"));
         readonly FlowLayoutPanel _list = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background };
-        readonly Panel _top = new Panel { Height = 242, BackColor = Theme.Background };
+        readonly Panel _top = new Panel { Height = 254, BackColor = Theme.Background };
         readonly Panel _pending = new Panel { Height = 68, BackColor = Theme.Header, Visible = false };
         readonly Label _pendingText = new Label();
-        readonly Dictionary<Category, GroupCard> _cards = new Dictionary<Category, GroupCard>();
-        readonly TextLabel _appsSub, _foldersSub, _drivesSub;
-        readonly ToggleSwitch _shell = new ToggleSwitch();
+        readonly Dictionary<string, ExpandCard> _cards = new Dictionary<string, ExpandCard>();
+        readonly int _cardW = FlyoutForm.W - Pad * 2 - SystemInformation.VerticalScrollBarWidth + 4;
+        TextLabel _rule;
+        Card _protected, _blockedCard;
+        FlatButton _choosePrograms, _chooseFolders;
         StatusDto _status;
         DeviceDto[] _devices = new DeviceDto[0];
         ProfileDraft _saved = new ProfileDraft(), _staged = new ProfileDraft();
@@ -167,17 +76,28 @@ namespace GoodByeIO.UI
         public HomePage()
         {
             _top.Dock = DockStyle.Top; _pending.Dock = DockStyle.Bottom; _list.Dock = DockStyle.Fill;
-            _list.Padding = new Padding(Pad, 0, 0, 12);
-            _hero.Location = new Point(Pad, 16);
+            _list.Padding = new Padding(Pad, 8, 0, 12);
+            _hero.Location = new Point(Pad, 12);
             _hero.Click += (s, e) => ToggleProtection();
-            var who = new TextLabel(Strings.T("home.user"), 9f, true) { Location = new Point(Pad, 148), Size = new Size(ContentWidth, 20) };
-            _user.SetBounds(Pad, 170, ContentWidth, 62);
+            _user.SetBounds(Pad, 92, ContentWidth, 62);
             _user.SelectedIndexChanged += (s, e) =>
             {
                 if (_binding) return;
                 _sid = ((Target)_user.SelectedItem).Sid; _loaded = false; LoadProfile();
             };
-            _top.Controls.AddRange(new Control[] { _hero, who, _user });
+            _preset.SetBounds(Pad, 162, ContentWidth, 42);
+            foreach (PresetKind k in Enum.GetValues(typeof(PresetKind))) _preset.Items.Add(Strings.T("preset.label", Strings.T("preset." + k)));
+            _preset.SelectedIndexChanged += (s, e) =>
+            {
+                if (_binding) return;
+                var kind = (PresetKind)_preset.SelectedIndex;
+                _staged.Use(kind);
+                Bind();
+                if (kind == PresetKind.Strict && _staged.Apps.Count == 0) Pick(PickKind.Apps);
+            };
+            _tabs.SetBounds(Pad, 214, ContentWidth, 34);
+            _tabs.Changed += i => { _list.AutoScrollPosition = Point.Empty; Bind(); };
+            _top.Controls.AddRange(new Control[] { _hero, _user, _preset, _tabs });
 
             _pendingText.SetBounds(Pad, 0, 150, 68); _pendingText.ForeColor = Color.White; _pendingText.Font = Theme.Ui(9.5f, true);
             _pendingText.TextAlign = ContentAlignment.MiddleLeft; _pendingText.BackColor = Color.Transparent;
@@ -188,34 +108,16 @@ namespace GoodByeIO.UI
             apply.Click += (s, e) => ApplyChanges();
             _pending.Controls.AddRange(new Control[] { _pendingText, discard, apply });
 
-            int cardW = FlyoutForm.W - Pad * 2 - SystemInformation.VerticalScrollBarWidth + 4;
-            _appsSub = PickRow(cardW, Glyph.Document, "pick.Apps", PickKind.Apps);
-            _foldersSub = PickRow(cardW, Glyph.Folder, "pick.Folders", PickKind.Folders);
-            _drivesSub = PickRow(cardW, Glyph.Disc, "pick.Drives", PickKind.Drives);
-            _shell.CheckedChanged += (s, e) => { if (_binding) return; _staged.AllowShell = !_shell.Checked; BeginInvoke((Action)Bind); };
-            var shellRow = new SettingRow(Glyph.Key, Strings.T("home.shell"), Strings.T("home.shell.sub"), _shell, cardW) { Margin = new Padding(0, 0, 0, 14) };
-            _list.Controls.Add(shellRow);
-            _list.Controls.Add(new TextLabel(Strings.T("home.groups"), 10.5f, true) { Size = new Size(cardW, 24), Margin = new Padding(0, 0, 0, 6) });
-
-            foreach (var c in Profile.AllCategories)
-            {
-                var card = new GroupCard(c, cardW) { Margin = new Padding(0, 0, 0, 10) };
-                card.GroupToggled += (cat, on) => { if (on) _staged.Categories.Add(cat.ToString()); else _staged.Categories.Remove(cat.ToString()); BeginInvoke((Action)Bind); };
-                card.DeviceToggled += (id, on) => { if (on) _staged.Devices.Add(id); else _staged.Devices.Remove(id); BeginInvoke((Action)Bind); };
-                _cards[c] = card; _list.Controls.Add(card);
-            }
-            _list.Controls.Add(ProtectedCard(cardW));
+            _rule = new TextLabel(Strings.T("home.rule"), 9f, false, Theme.Muted) { Size = new Size(_cardW, 22), Margin = new Padding(0, 0, 0, 6) };
+            _protected = ProtectedCard(_cardW);
+            _blockedCard = BlockedCard();
+            _choosePrograms = new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("apps.choose"), Icon = Glyph.Document, Width = _cardW, Height = 40, Margin = new Padding(0, 0, 0, 8) };
+            _choosePrograms.Click += (s, e) => Pick(PickKind.Apps);
+            _chooseFolders = new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("pick.addfolder"), Icon = Glyph.Folder, Width = _cardW, Height = 40, Margin = new Padding(0, 0, 0, 8) };
+            _chooseFolders.Click += (s, e) => Pick(PickKind.Folders);
 
             Controls.Add(_list); Controls.Add(_top); Controls.Add(_pending);
             _list.BringToFront();
-        }
-
-        TextLabel PickRow(int width, Glyph glyph, string titleKey, PickKind kind)
-        {
-            var row = new SettingRow(glyph, Strings.T(titleKey), " ", null, width, () => Shell.Navigate(new PickPage(kind, _staged))) { Margin = new Padding(0, 0, 0, 8) };
-            var sub = row.Controls.OfType<TextLabel>().Last();
-            _list.Controls.Add(row);
-            return sub;
         }
 
         Card ProtectedCard(int width)
@@ -247,7 +149,7 @@ namespace GoodByeIO.UI
             _user.ClearItems();
             _user.Items.Add(new Target { Sid = "default", Everyone = true, Name = Strings.T("home.user.default"), Note = Strings.T("home.user.default.sub") });
             foreach (var u in (users.Users ?? new UserDto[0]).Where(u => u.Role != "Admin" && !u.Disabled))
-                _user.Items.Add(new Target { Sid = u.Sid, Name = u.Name, Note = Strings.T("role." + u.Role) });
+                _user.Items.Add(new Target { Sid = u.Sid, Name = u.Name, Note = Strings.T("role." + u.Role), Blocked = u.Role == "Blocked" });
             var current = _user.Items.Cast<Target>().FirstOrDefault(t => t.Sid == _sid) ?? (Target)_user.Items[0];
             _sid = current.Sid; _user.SelectedItem = current;
             _binding = false;
@@ -260,7 +162,7 @@ namespace GoodByeIO.UI
             var r = await Svc.CallAsync(new Request { Cmd = Cmd.GetProfile, Sid = sid });
             if (IsDisposed || Shell.HandleAuthError(r) || !r.Ok || sid != _sid) return;
             var saved = ProfileDraft.From(r.Profile);
-            // Alt sayfadan donuste bekleyen degisiklikler korunur.
+            // Pending changes are kept when returning from a sub-page.
             if (!_loaded || _staged.Changes(_saved) == 0) _staged = ProfileDraft.From(r.Profile);
             _saved = saved; _loaded = true;
             ReloadDevices();
@@ -280,22 +182,173 @@ namespace GoodByeIO.UI
             if (_status == null) return;
             _binding = true;
             _hero.Active = _status.Active; _hero.Invalidate();
+            var target = _user.SelectedItem as Target;
+            bool blocked = target != null && target.Blocked;
+            _preset.Visible = _tabs.Visible = !blocked;
+            _top.Height = blocked ? 164 : 254;
             _list.SuspendLayout();
-            foreach (var kv in _cards)
-            {
-                var devs = _devices.Where(d => !d.IsHid && d.Category == kv.Key.ToString()).ToList();
-                bool on = _staged.Categories.Contains(kv.Key.ToString());
-                kv.Value.Bind(on, on != _saved.Categories.Contains(kv.Key.ToString()), _status.Active, devs, _staged.Devices, _saved.Devices, _status.DeviceControlSupported);
-            }
-            _appsSub.Text = _staged.Apps.Count == 0 ? Strings.T("info.all") : Strings.T("home.selected", _staged.Apps.Count);
-            _foldersSub.Text = _staged.Folders.Count == 0 ? Strings.T("info.all") : string.Join(", ", _staged.Folders.Select(InfoText.FolderName));
-            _drivesSub.Text = _staged.Drives.Count == 0 ? Strings.T("info.none") : string.Join(", ", _staged.Drives.Select(d => d + ":"));
-            _shell.SetChecked(!_staged.AllowShell, false); // acik = engelli, cihaz gruplari gibi
+            Show(blocked ? new List<Control> { _blockedCard } : TabControls(_tabs.Selected));
+            _preset.SelectedIndex = (int)_staged.Preset;
             _list.ResumeLayout();
-            int n = _staged.Changes(_saved);
+            int n = blocked ? 0 : _staged.Changes(_saved);
             _pending.Visible = n > 0;
             _pendingText.Text = Strings.T("home.pending", n);
             _binding = false;
+        }
+
+        // Cards are reused so that expanded groups and the scroll position survive a change.
+        void Show(List<Control> controls)
+        {
+            if (_list.Controls.Cast<Control>().SequenceEqual(controls)) return;
+            var scroll = _list.AutoScrollPosition;
+            _list.Controls.Clear();
+            _list.Controls.AddRange(controls.ToArray());
+            _list.AutoScrollPosition = new Point(-scroll.X, -scroll.Y);
+        }
+
+        ExpandCard Box(string key, Glyph glyph, string title)
+        {
+            ExpandCard card;
+            if (!_cards.TryGetValue(key, out card)) _cards[key] = card = new ExpandCard(glyph, title, _cardW);
+            return card;
+        }
+
+        // Applies a switch change and redraws after the click has been handled.
+        Action<bool> Change(Action<bool> change) { return on => { if (_binding) return; change(on); BeginInvoke((Action)Bind); }; }
+
+        List<Control> TabControls(int tab)
+        {
+            var res = new List<Control> { _rule };
+            if (tab == 0)
+            {
+                foreach (var c in Profile.AllCategories) res.Add(DeviceBox(c));
+                res.Add(_protected);
+            }
+            else if (tab == 1) { res.Add(ToolBox()); res.Add(AppBox()); res.Add(_choosePrograms); }
+            else { res.Add(FolderBox()); res.Add(_chooseFolders); res.Add(DriveBox()); }
+            return res;
+        }
+
+        static string State(bool usable) { return Strings.T(usable ? "box.open" : "box.closed"); }
+
+        ExpandCard DeviceBox(Category c)
+        {
+            var card = Box("dev." + c, GlyphFor(c), Strings.T("cat." + c));
+            var devices = _devices.Where(d => !d.IsHid && d.Category == c.ToString()).ToList();
+            var ids = devices.Select(d => d.Id).ToList();
+            bool usable = _staged.GroupUsable(c), mixed = _staged.Mixed(c, ids);
+            var sub = mixed ? Strings.T("box.partly", ids.Count(id => _staged.DeviceUsable(c, id)), ids.Count)
+                : State(usable) + (ids.Count > 0 ? " \u00b7 " + Strings.T("home.devices.count", ids.Count) : "");
+            if (c == Category.Bluetooth && !usable) sub = Strings.T("home.bluetooth.warn");
+            card.Toggled = Change(on => _staged.SetGroup(c, on, ids));
+            var rows = devices.Select(d => new SwitchRow
+            {
+                Name = d.Name ?? d.Id, Tip = _status.DeviceControlSupported ? d.Id : Strings.T("home.device.unsupported"),
+                On = _staged.DeviceUsable(c, d.Id), Enabled = _status.DeviceControlSupported,
+                Toggled = Change(on => _staged.SetDevice(c, d.Id, on))
+            }).ToList();
+            bool changed = _staged.GroupUsable(c) != _saved.GroupUsable(c) || ids.Any(id => _staged.DeviceUsable(c, id) != _saved.DeviceUsable(c, id));
+            card.Bind(usable, mixed, sub, changed, rows);
+            return card;
+        }
+
+        ExpandCard ToolBox()
+        {
+            var card = Box("tools", Glyph.Key, Strings.T("tools.title"));
+            var open = SystemTools.All.Where(_staged.ToolUsable).ToList();
+            bool all = _staged.AllowShell, mixed = !all && open.Count > 0;
+            card.Toggled = Change(on => _staged.SetAllTools(on));
+            var rows = SystemTools.All.Select(t => new SwitchRow
+            {
+                Name = Strings.T("tool." + t), On = _staged.ToolUsable(t), Toggled = Change(on => _staged.SetTool(t, on))
+            }).ToList();
+            card.Bind(all, mixed, mixed ? Strings.T("box.partly", open.Count, SystemTools.All.Length) : State(all),
+                SystemTools.All.Any(t => _staged.ToolUsable(t) != _saved.ToolUsable(t)), rows);
+            return card;
+        }
+
+        ExpandCard AppBox()
+        {
+            var card = Box("apps", Glyph.Document, Strings.T("apps.title"));
+            bool all = _staged.Apps.Count == 0;
+            // Nothing can be closed without choosing what stays open: switching off opens the picker.
+            card.Toggled = on =>
+            {
+                if (_binding) return;
+                if (on) { _staged.Apps.Clear(); BeginInvoke((Action)Bind); }
+                else BeginInvoke((Action)(() => Pick(PickKind.Apps)));
+            };
+            var rows = _staged.Apps.OrderBy(a => a).Select(a => new SwitchRow
+            {
+                Name = InfoText.AppName(a), Tip = a, On = true, Enabled = _staged.Apps.Count > 1,
+                Toggled = Change(on => { if (!on) _staged.Apps.Remove(a); })
+            }).ToList();
+            card.Bind(all, !all, all ? Strings.T("apps.all") : Strings.T("apps.only", _staged.Apps.Count), !_staged.Apps.SetEquals(_saved.Apps), rows);
+            return card;
+        }
+
+        ExpandCard FolderBox()
+        {
+            var card = Box("folders", Glyph.Folder, Strings.T("folders.title"));
+            var known = new[] { "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" }.Select(n => PathTokens.Token + "\\" + n).ToList();
+            var shown = known.Concat(_staged.Folders.Where(f => !known.Contains(f, StringComparer.OrdinalIgnoreCase))).ToList();
+            bool all = _staged.Folders.Count == 0;
+            card.Toggled = Change(on => { _staged.Folders.Clear(); if (!on) _staged.Folders.Add(known[0]); });
+            var rows = shown.Select(f => new SwitchRow
+            {
+                Name = InfoText.FolderName(f), Tip = f, On = all || _staged.Folders.Contains(f),
+                Enabled = all || _staged.Folders.Count > 1 || !_staged.Folders.Contains(f),
+                Toggled = Change(on => _staged.SetFolder(f, on, known))
+            }).ToList();
+            card.Bind(all, !all, all ? Strings.T("folders.all") : Strings.T("folders.only", _staged.Folders.Count), !_staged.Folders.SetEquals(_saved.Folders), rows);
+            return card;
+        }
+
+        ExpandCard DriveBox()
+        {
+            var card = Box("drives", Glyph.Disc, Strings.T("drives.title"));
+            var letters = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed).Select(d => d.Name.Substring(0, 1)).ToList();
+            var closed = letters.Where(_staged.Drives.Contains).ToList();
+            bool none = closed.Count == 0, mixed = !none && closed.Count < letters.Count;
+            card.Toggled = Change(on => { _staged.Drives.Clear(); if (!on) foreach (var l in letters) _staged.Drives.Add(l); });
+            var rows = letters.Select(l => new SwitchRow
+            {
+                Name = l + ":", On = !_staged.Drives.Contains(l),
+                Toggled = Change(on => { if (on) _staged.Drives.Remove(l); else _staged.Drives.Add(l); })
+            }).ToList();
+            card.Bind(none, mixed, none ? Strings.T("drives.none") : Strings.T("drives.closed", string.Join(", ", closed.Select(l => l + ":"))),
+                !_staged.Drives.SetEquals(_saved.Drives), rows);
+            return card;
+        }
+
+        void Pick(PickKind kind) { Shell.Navigate(new PickPage(kind, _staged)); }
+
+        Card BlockedCard()
+        {
+            var card = new Card { Width = _cardW, Height = 190 };
+            var title = new TextLabel(Strings.T("blocked.title"), 11f, true) { Location = new Point(16, 20), Size = new Size(_cardW - 32, 24), TextAlign = ContentAlignment.MiddleCenter };
+            var text = new TextLabel(Strings.T("blocked.text"), 9.5f, false, Theme.Muted) { Location = new Point(16, 54), Size = new Size(_cardW - 32, 60), TextAlign = ContentAlignment.TopCenter };
+            var make = new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("blocked.make") };
+            make.SetBounds(16, 130, _cardW - 32, 40);
+            make.Click += async (s, e) =>
+            {
+                var r = await Svc.CallAsync(new Request { Cmd = Cmd.SetRole, Sid = _sid, RoleName = "Viewer" });
+                if (IsDisposed || Shell.HandleAuthError(r)) return;
+                if (r.Ok) Reload();
+            };
+            card.Controls.AddRange(new Control[] { title, text, make });
+            return card;
+        }
+
+        public static Glyph GlyphFor(Category c)
+        {
+            switch (c)
+            {
+                case Category.CdDvd: return Glyph.Disc; case Category.Phones: return Glyph.Phone; case Category.Printers: return Glyph.Printer;
+                case Category.Network: return Glyph.Network; case Category.Bluetooth: return Glyph.Bluetooth; case Category.Camera: return Glyph.Camera;
+                case Category.Audio: case Category.Microphone: return Glyph.Audio; case Category.Screenshot: return Glyph.Screenshot;
+                default: return Glyph.Usb;
+            }
         }
 
         async void ApplyChanges()

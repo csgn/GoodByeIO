@@ -5,7 +5,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Arayuzden servise cagri yardimcilari. Belirtec pencere her acildiginda parola ile alinir.</summary>
+    /// <summary>Helpers for calling the service from the UI. The token is obtained with the password each time the window opens.</summary>
     public static class Svc
     {
         public static string Token;

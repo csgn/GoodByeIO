@@ -17,13 +17,18 @@ GoodByeIO is a small Windows 10/11 tool for shared computers and for PCs going t
 
 | Area | What it does |
 |---|---|
-| **Devices** | USB storage, CD/DVD, phones and cameras (MTP/PTP), printers, network, Bluetooth, camera, microphone, audio, screenshots. Single devices can be blocked too. |
+| **Devices** | USB storage, CD/DVD, phones and cameras (MTP/PTP), printers, network, Bluetooth, camera, microphone, audio, screenshots. Single devices can be blocked, or allowed while their group is blocked. |
 | **Programs** | Only the programs you check can run. |
 | **Folders** | Only the folders you check can be opened, for example just the Desktop. |
 | **Disks** | Hide disks. On the Windows disk, browsing is blocked while programs keep working. |
-| **System tools** | Command Prompt, PowerShell, Registry Editor, Task Manager and script hosts are blocked by default (**Block command line tools** is on). |
+| **System tools** | Command Prompt, PowerShell, Registry Editor, Task Manager and scripts/WSL/consoles, each allowed or blocked on its own. |
 
 Keyboards and mice are never blocked.
+
+The home page has three tabs (**Devices**, **Programs**, **Files**) with one rule: a switch that is on means the account can use it. A preset (**Open**, **Repair shop**, **Strict**) fills them in one step, and can be chosen when an account is created.
+
+> [!NOTE]
+> A group with an allowed device is enforced by disabling the other devices one by one, so a newly plugged-in device can be visible for a few seconds before it is turned off.
 
 ## How it works
 
@@ -69,7 +74,7 @@ A restricted user is told up front what is available. No password is needed to c
 
 When it is plugged in, GoodByeIO asks what to do, on the desktop and on the sign-in screen; nothing changes until you choose:
 
-- **Pause while the drive is plugged in.** Protection comes back, with a warning, when you remove it.
+- **Pause while the drive is plugged in.** Protection comes back, with a warning, when you remove it. Restricted accounts stay on the desktop; an account that cannot sign in goes back to the lock screen.
 - **Turn protection off.** Stays off until you turn it on again.
 - **Forgot the password? Reset it.**
 - **Ignore.**
@@ -123,6 +128,7 @@ The interface is available in English and Turkish.
 
 - A blocked program may appear for a moment before it is closed.
 - Microsoft Store apps are not listed and are not blocked, except the screen capture tools.
+- While the Windows disk is closed in Explorer, each allowed folder gets a shortcut on the desktop (through its own drive letter). The desktop itself always stays readable.
 - Folder limits use NTFS permissions. Blocking the Windows disk relies on an Explorer policy, so also set **Allowed programs** to keep other file managers out.
 - If Desktop or Documents is redirected to OneDrive, add the OneDrive folder yourself.
 - Screenshots cannot be blocked for phone cameras, screen sharing, or the host of a virtual machine.
@@ -157,4 +163,4 @@ The executable is written to `src/GoodByeIO/bin/Release/net48/GoodByeIO.exe`.
 
 ## License
 
-Free to use on your own computers. Proprietary, closed source. See [LICENSE](docs/LICENSE.txt).
+Copyright 2026 Sergen Çepoğlu. Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).

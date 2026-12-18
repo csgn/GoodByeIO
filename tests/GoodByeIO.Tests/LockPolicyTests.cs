@@ -55,7 +55,7 @@ public class LockPolicyTests
     public void Release_SurvivesServiceRestart()
     {
         new LockPolicy(reg).Engage();
-        new LockPolicy(reg).Release(); // yeni ornek: yedek kayit defterinde
+        new LockPolicy(reg).Release(); // new instance: the backup is in the registry
         Assert.Null(reg.GetDword(Exp, "NoRun"));
     }
 }

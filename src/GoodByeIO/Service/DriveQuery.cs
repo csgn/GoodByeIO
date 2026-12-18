@@ -3,13 +3,13 @@ using System.Management;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Fiziksel disk -> bolum -> surucu harfi (WMI).</summary>
+    /// <summary>Physical disk -> partition -> drive letter (WMI).</summary>
     public static class DriveQuery
     {
-        // ASSOCIATORS nesne yolunda ters egik cizgi OLDUGU GIBI yazilir (WHERE'deki gibi ikilenirse "Not found").
+        // In an ASSOCIATORS object path the backslash is written AS IS (doubling it as in WHERE gives "Not found").
         static string Quote(string s) { return s.Replace("'", "\\'"); }
 
-        /// <summary>Diskteki surucu harfleri ve etiketleri ("E:" -> "ANAHTAR").</summary>
+        /// <summary>Drive letters and labels on the disk ("E:" -> "KEY").</summary>
         public static IEnumerable<KeyValuePair<string, string>> LogicalDisks(string diskDeviceId)
         {
             var res = new List<KeyValuePair<string, string>>();

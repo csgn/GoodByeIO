@@ -76,7 +76,7 @@ public class EngineV2Tests
     {
         var e = E(); var p = P(Category.UsbStorage);
         e.Sync(p);
-        reg.SetDword(Usb, "Start", 3); // regedit ile disaridan degisiklik
+        reg.SetDword(Usb, "Start", 3); // outside change with regedit
         Assert.True(e.Enforce(p) > 0);
         Assert.Equal(4, reg.GetDword(Usb, "Start"));
     }
@@ -157,7 +157,7 @@ public class EngineV2Tests
         dev.Devices.Add(new DeviceInfo { InstanceId = "N1", Category = Category.Network });
         var e = E(); var p = new Profile(new[] { Category.Network }, new string[0]);
         e.Sync(p);
-        dev.Devices.Add(new DeviceInfo { InstanceId = "N2", Category = Category.Network }); // sonradan takildi
+        dev.Devices.Add(new DeviceInfo { InstanceId = "N2", Category = Category.Network }); // plugged in later
         Assert.True(e.Enforce(p) > 0);
         Assert.True(dev.Devices[1].Disabled);
     }
@@ -165,7 +165,7 @@ public class EngineV2Tests
     [Fact]
     public void ClassBlock_SkipsHidDevices()
     {
-        dev.Devices.Add(new DeviceInfo { InstanceId = "BK", Category = null, IsHid = true }); // BT klavye
+        dev.Devices.Add(new DeviceInfo { InstanceId = "BK", Category = null, IsHid = true }); // BT keyboard
         var e = E(); e.Apply(new[] { Category.Bluetooth });
         Assert.False(dev.Devices[0].Disabled);
     }

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace GoodByeIO.Core
 {
-    /// <summary>Kurallari uygular, yedekler, geri alir ve kurcalamaya karsi yeniden uygular.</summary>
+    /// <summary>Applies the rules, backs up, restores and re-applies them against tampering.</summary>
     public class ShieldEngine
     {
         public const string BackupPath = @"SOFTWARE\GoodByeIO\Backup";
@@ -37,7 +37,7 @@ namespace GoodByeIO.Core
         public bool IsCategoryApplied(Category c)
         {
             if (Rules.For(c).Any(r => _reg.GetDword(BackupPath, Key(r)) != null || _reg.GetDword(BackupPath, Key(r) + "|absent") != null)) return true;
-            if (Rules.ClassBlock(c))
+            // Devices can be disabled for any group (class block, or a group with exceptions).
                 foreach (var id in _reg.ValueNames(ClassDevicesPath))
                     if (string.Equals(_reg.GetString(ClassDevicesPath, id), c.ToString(), StringComparison.OrdinalIgnoreCase)) return true;
             return false;
@@ -53,7 +53,7 @@ namespace GoodByeIO.Core
                     Step(progress, "apply." + cat);
                     foreach (var rule in Rules.For(cat)) ApplyRule(rule, res);
                     foreach (var s in Rules.Services.Where(x => x.Category == cat && x.StopOnBlock)) StopService(s, res);
-                    if (Rules.ClassBlock(cat)) ApplyClassBlock(cat, res);
+                    if (Rules.ClassBlock(cat)) ApplyClassBlock(cat, null, res);
                 }
                 return res;
             }
@@ -122,7 +122,7 @@ namespace GoodByeIO.Core
                     Step(progress, "restore." + cat);
                     foreach (var rule in Rules.For(cat)) RestoreRule(rule, res);
                     foreach (var s in Rules.Services.Where(x => x.Category == cat)) StartService(s, res);
-                    if (Rules.ClassBlock(cat)) RestoreClassBlock(cat, res);
+                    RestoreClassBlock(cat, res);
                 }
                 return res;
             }
@@ -198,15 +198,21 @@ namespace GoodByeIO.Core
             }
         }
 
-        /// <summary>Profili hedef durum kabul eder: fazladan uygulananlari geri alir, eksikleri uygular.</summary>
+        /// <summary>Treats the profile as the target state: reverts what is extra, applies what is missing.</summary>
         public ApplyResult Sync(Profile p, Action<string> progress = null)
         {
             lock (_lock)
             {
                 var res = new ApplyResult();
+                var partial = Partial(p);
                 var drop = Profile.AllCategories.Where(c => !p.Categories.Contains(c) && IsCategoryApplied(c)).ToList();
                 if (drop.Count > 0) res.Failed += Restore(drop, progress).Failed;
-                res.Failed += Apply(p.Categories, progress).Failed;
+                res.Failed += Apply(p.Categories.Where(c => !partial.Contains(c)), progress).Failed;
+                foreach (var c in partial)
+                {
+                    Step(progress, "apply." + c);
+                    ApplyExceptions(c, p.AllowedIn(c), res);
+                }
 
                 Step(progress, "apply.devices");
                 foreach (var id in BlockedDevices.Where(id => !p.Devices.Contains(id)).ToList()) UnblockDeviceCore(id, res);
@@ -222,13 +228,14 @@ namespace GoodByeIO.Core
             }
         }
 
-        /// <summary>Kurcalama onarimi: profile uymayan her seyi yeniden uygular. Duzeltilen oge sayisini dondurur.</summary>
+        /// <summary>Tamper repair: re-applies everything that does not match the profile. Returns the number of items fixed.</summary>
         public int Enforce(Profile p, bool rules = true)
         {
             lock (_lock)
             {
                 int fixes = 0;
-                var bad = rules ? Check(p.Categories).Where(r => !r.Ok).ToList() : new List<CheckRow>();
+                var partial = Partial(p);
+                var bad = rules ? Check(p.Categories.Where(c => !partial.Contains(c))).Where(r => !r.Ok).ToList() : new List<CheckRow>();
                 if (bad.Count > 0)
                 {
                     foreach (var r in bad) _log.Warn("Tamper detected: " + r.Item + " = " + r.Actual + " (expected " + r.Expected + ")");
@@ -243,9 +250,10 @@ namespace GoodByeIO.Core
                         if (BlockDevice(d.InstanceId)) fixes++;
                     }
                 }
-                var classCats = p.Categories.Where(Rules.ClassBlock).ToList();
+                var classCats = p.Categories.Where(c => Rules.ClassBlock(c) || partial.Contains(c)).ToList();
                 if (classCats.Count > 0 && _dev.IsSupported)
-                    foreach (var d in SafeList().Where(x => x.Category != null && !x.IsHid && !x.Disabled && classCats.Contains(x.Category.Value)))
+                    foreach (var d in SafeList().Where(x => x.Category != null && !x.IsHid && !x.Disabled && classCats.Contains(x.Category.Value)
+                        && !p.AllowedIn(x.Category.Value).Contains(x.InstanceId)))
                     {
                         _log.Warn("Class device appeared, disabling (" + d.Category + "): " + d.Name);
                         try { if (_dev.Disable(d.InstanceId)) { _reg.SetString(ClassDevicesPath, d.InstanceId, d.Category.Value.ToString()); fixes++; } } catch (Exception ex) { _log.Error("Class enforce failed: " + ex.Message); }
@@ -259,10 +267,30 @@ namespace GoodByeIO.Core
             try { return _dev.List(); } catch (Exception ex) { _log.Error("Device list failed: " + ex.Message); return new DeviceInfo[0]; }
         }
 
-        void ApplyClassBlock(Category cat, ApplyResult res)
+        // Groups with at least one allowed device are enforced device by device instead of by policy.
+        // Without per-device control the whole group stays blocked.
+        List<Category> Partial(Profile p)
+        {
+            return _dev.IsSupported ? p.Categories.Where(c => p.AllowedIn(c).Count > 0).ToList() : new List<Category>();
+        }
+
+        void ApplyExceptions(Category cat, ICollection<string> allowed, ApplyResult res)
+        {
+            // Lift the policy/service rules of the group first; they would block the allowed device too.
+            foreach (var rule in Rules.For(cat)) RestoreRule(rule, res);
+            foreach (var s in Rules.Services.Where(x => x.Category == cat)) StartService(s, res);
+            foreach (var id in _reg.ValueNames(ClassDevicesPath).Where(allowed.Contains).ToList())
+            {
+                _dev.Enable(id);
+                _reg.Delete(ClassDevicesPath, id);
+            }
+            ApplyClassBlock(cat, allowed, res);
+        }
+
+        void ApplyClassBlock(Category cat, ICollection<string> allowed, ApplyResult res)
         {
             if (!_dev.IsSupported) { _log.Warn("Class blocking not supported (pnputil): " + cat); return; }
-            foreach (var d in SafeList().Where(x => x.Category == cat && !x.IsHid && !x.Disabled))
+            foreach (var d in SafeList().Where(x => x.Category == cat && !x.IsHid && !x.Disabled && (allowed == null || !allowed.Contains(x.InstanceId))))
             {
                 try
                 {

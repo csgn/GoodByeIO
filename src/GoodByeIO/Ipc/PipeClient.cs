@@ -9,7 +9,7 @@ namespace GoodByeIO.Ipc
     {
         public const string PipeName = "GoodByeIO";
 
-        /// <summary>Servise bir istek gonderir; ara adimlar onProgress ile gelir, son yanit dondurulur.</summary>
+        /// <summary>Sends a request to the service; progress steps arrive through onProgress, the final response is returned.</summary>
         public static Response Call(Request r, Action<Response> onProgress = null, int connectTimeoutMs = 2500)
         {
             try

@@ -7,7 +7,7 @@ using GoodByeIO.Core;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Servisin ve ayar anahtarinin erisim haklari: korumaliyken Yoneticiler durduramaz/degistiremez.</summary>
+    /// <summary>Access rights of the service and its settings key: while protected, Administrators cannot stop or change them.</summary>
     public static class ServiceSecurity
     {
         public const string ServiceName = "GoodByeIO";

@@ -5,7 +5,7 @@ using GoodByeIO.Service;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>"Guncelleniyor" -> "Guncellendi, yeniden baslat". Uygulama kendiliginden kapanmaz.</summary>
+    /// <summary>"Updating" -> "Updated, restart". The app does not close by itself.</summary>
     public class UpdatingPage : StackPage
     {
         public override string Title { get { return Strings.T("settings.update"); } }
@@ -19,7 +19,7 @@ namespace GoodByeIO.UI
         readonly UpdateWatch _watch;
         bool _polling;
 
-        /// <param name="target">Beklenen surum; null ise guncelleme zaten bitmistir.</param>
+        /// <param name="target">Expected version; null if the update has already finished.</param>
         public UpdatingPage(string target)
         {
             _spin.Location = new Point((FlyoutForm.W - 56) / 2, 130);

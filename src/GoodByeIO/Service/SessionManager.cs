@@ -11,8 +11,8 @@ using GoodByeIO.Native;
 namespace GoodByeIO.Service
 {
     /// <summary>
-    /// Her kullanici oturumunda tepsi uygulamasini baslatir; kilitliyken kapatilirsa yeniden baslatir.
-    /// Kilitliyken o oturumda Gezgin'i (gorev cubugu, Baslat, Calistir) kapali tutar, kilit kalkinca geri acar.
+    /// Starts the tray app in every user session; restarts it if it is closed while locked.
+    /// While locked keeps Explorer (taskbar, Start, Run) closed in that session, and brings it back afterwards.
     /// </summary>
     public class SessionManager
     {
@@ -22,7 +22,7 @@ namespace GoodByeIO.Service
         static readonly string ExplorerExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         readonly object _lock = new object();
         volatile bool _stopping;
-        /// <summary>Oturumdaki kullanicinin rolu (null: tek parolali eski kurulum).</summary>
+        /// <summary>Role of the session's user (null: old single-password setup).</summary>
         public Func<int, Role?> RoleOfSession = s => null;
 
         public SessionManager(ConfigStore store, SessionLocks locks, LockPolicy policy, Logger log, string exePath)
@@ -50,7 +50,7 @@ namespace GoodByeIO.Service
                                 p.Kill();
                                 if (!logged) { _log.Info("Explorer closed in locked session " + session + "."); logged = true; }
                             }
-                        // Tepsi (kilit ekrani) olusmadiysa yeniden dene; aksi halde kara ekranda kalinir.
+                        // Retry if the tray (lock screen) did not come up; otherwise the screen stays black.
                         if (++n % 6 == 0) { bool hasTray; lock (_lock) hasTray = _procs.ContainsKey(session); if (!hasTray) Launch(session); }
                     }
                     catch (Exception ex) { _log.Warn("Explorer guard: " + ex.Message); }
@@ -65,7 +65,7 @@ namespace GoodByeIO.Service
             if (_stopping) return;
             new Thread(() =>
             {
-                Thread.Sleep(600); // koruma dongusunun durmasini bekle
+                Thread.Sleep(600); // wait for the guard loop to stop
                 try
                 {
                     if (Process.GetProcessesByName("explorer").Any(x => x.SessionId == session)) return;
@@ -94,7 +94,7 @@ namespace GoodByeIO.Service
             SyncPolicy();
         }
 
-        /// <param name="newLogon">Gercek oturum acilisi (kisitli kullanicinin bilgilendirme ekrani yalnizca o zaman gelir).</param>
+        /// <param name="newLogon">A real sign-in (only then does a restricted user get the information screen).</param>
         public void OnLogon(int session, bool newLogon)
         {
             var cfg = _store.Current;
@@ -110,6 +110,34 @@ namespace GoodByeIO.Service
             if (_locks.IsLocked(session)) lock (_lock) _loggingOff.Add(session);
             _locks.Unlock(session);
             lock (_lock) _procs.Remove(session);
+        }
+
+        /// <summary>Restarts this user's Explorer (a session on the lock screen is left alone).</summary>
+        public void RestartShell(string sid, Func<int, string> sessionSid)
+        {
+            foreach (var session in ActiveSessions().Where(s => !_locks.IsLocked(s) && string.Equals(sessionSid(s), sid, StringComparison.OrdinalIgnoreCase)))
+            {
+                var id = session;
+                new Thread(() =>
+                {
+                    try
+                    {
+                        foreach (var p in Process.GetProcessesByName("explorer").Where(x => x.SessionId == id)) using (p) p.Kill();
+                        Thread.Sleep(1500); // Windows usually reopens it by itself
+                        if (_locks.IsLocked(id) || Process.GetProcessesByName("explorer").Any(x => x.SessionId == id)) return;
+                        var h = StartAsUser(id, ExplorerExe, "\"" + ExplorerExe + "\"");
+                        if (h != IntPtr.Zero) Win32.CloseHandle(h);
+                        _log.Info("Explorer refreshed in session " + id + ".");
+                    }
+                    catch (Exception ex) { _log.Warn("Explorer refresh failed: " + ex.Message); }
+                }) { IsBackground = true }.Start();
+            }
+        }
+
+        /// <summary>Protection is back: accounts that cannot sign in return to the lock screen; restricted ones see the information screen only if restrictedToo.</summary>
+        public void LockResumedSessions(bool restrictedToo)
+        {
+            foreach (var session in ActiveSessions()) OnLogon(session, restrictedToo);
         }
 
         public void Stop() { _stopping = true; }
@@ -135,15 +163,27 @@ namespace GoodByeIO.Service
         public void Launch(int session)
         {
             lock (_lock) { if (_procs.ContainsKey(session)) return; }
-            var proc = StartAsUser(session, _exe, "\"" + _exe + "\" --tray");
-            if (proc == IntPtr.Zero) return;
+            // If the session already has a tray no second one is started; that one is watched instead.
+            var proc = IntPtr.Zero;
+            foreach (var id in TrayInstance.Running(session, Path.GetDirectoryName(_exe)))
+            {
+                proc = Win32.OpenForWait(id);
+                if (proc == IntPtr.Zero) continue;
+                _log.Info("Tray already running in session " + session + " (process " + id + ").");
+                break;
+            }
+            if (proc == IntPtr.Zero)
+            {
+                proc = StartAsUser(session, _exe, "\"" + _exe + "\" --tray");
+                if (proc == IntPtr.Zero) return;
+                _log.Info("Tray started in session " + session + ".");
+            }
             lock (_lock) _procs[session] = proc;
-            _log.Info("Tray started in session " + session + ".");
             var started = DateTime.UtcNow;
             new Thread(() => Watch(session, proc, started)) { IsBackground = true }.Start();
         }
 
-        /// <summary>Verilen oturumdaki kullanici adina bir surec baslatir; surec tanitici dondurur (basarisizsa Zero).</summary>
+        /// <summary>Starts a process as the user of the session; returns the process handle (Zero on failure).</summary>
         IntPtr StartAsUser(int session, string app, string cmd)
         {
             IntPtr userToken = IntPtr.Zero, primary = IntPtr.Zero, env = IntPtr.Zero;
@@ -177,7 +217,7 @@ namespace GoodByeIO.Service
             Win32.CloseHandle(proc);
             lock (_lock) { IntPtr cur; if (_procs.TryGetValue(session, out cur) && cur == proc) _procs.Remove(session); }
             if (_stopping || !(_locks.IsLocked(session) || (_store.Current.Active && Restricted(session)))) return;
-            // Kilitliyken kapatildi: yeniden baslat (cok hizli cikiyorsa geri cekil).
+            // Closed while locked: restart it (back off if it keeps exiting quickly).
             Thread.Sleep((DateTime.UtcNow - started).TotalSeconds < 3 ? 5000 : 300);
             if (!_stopping && (_locks.IsLocked(session) || Restricted(session))) { _log.Warn("Tray exited in restricted session " + session + "; restarting."); Launch(session); }
         }

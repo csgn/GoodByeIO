@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Gezgin tarzi klasor secici (eski agac penceresi yerine) ve kisayol cozumleme.</summary>
+    /// <summary>Explorer-style folder picker (instead of the old tree dialog) and shortcut resolution.</summary>
     public static class ShellDialogs
     {
         [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]
@@ -52,7 +52,7 @@ namespace GoodByeIO.UI
                 dialog.GetOptions(out options);
                 dialog.SetOptions(options | 0x20 /*PICKFOLDERS*/ | 0x40 /*FORCEFILESYSTEM*/);
                 dialog.SetTitle(title);
-                if (dialog.Show(owner.Handle) != 0) return null; // iptal
+                if (dialog.Show(owner.Handle) != 0) return null; // cancelled
                 IShellItem item;
                 dialog.GetResult(out item);
                 string path;
@@ -62,7 +62,7 @@ namespace GoodByeIO.UI
             finally { Marshal.ReleaseComObject(dialog); }
         }
 
-        /// <summary>.lnk ise hedefini, degilse yolu aynen dondurur.</summary>
+        /// <summary>Returns the target of a .lnk, otherwise the path as is.</summary>
         public static string Resolve(string path)
         {
             if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return path;

@@ -9,7 +9,7 @@ using Microsoft.Win32;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Kurulum (Program Files + Windows servisi) ve kaldirma. Yonetici yetkisiyle calisir.</summary>
+    /// <summary>Install (Program Files + Windows service) and uninstall. Runs with administrator rights.</summary>
     public static class Installer
     {
         public static string InstallDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GoodByeIO"); } }
@@ -60,7 +60,7 @@ namespace GoodByeIO.Service
             for (int i = 0; i < 40 && IsRunning(); i++) Thread.Sleep(500);
         }
 
-        /// <summary>0: calisiyor; aksi halde sc.exe hata kodu (ya da 2: baslatildi ama calismiyor).</summary>
+        /// <summary>0: running; otherwise the sc.exe error code (or 2: started but not running).</summary>
         public static int StartService()
         {
             int rc = Sc("start " + ServiceSecurity.ServiceName);
@@ -72,7 +72,7 @@ namespace GoodByeIO.Service
         {
             Sc("stop " + ServiceSecurity.ServiceName);
             for (int i = 0; i < 40 && IsRunning(); i++) Thread.Sleep(500);
-            if (IsRunning()) return 3; // servis onaylamadi (koruma acik)
+            if (IsRunning()) return 3; // the service did not agree (protection is on)
             int rc = Sc("delete " + ServiceSecurity.ServiceName);
             try
             {
@@ -88,7 +88,7 @@ namespace GoodByeIO.Service
             return rc;
         }
 
-        /// <summary>Kendini yonetici olarak (UAC) calistirir ve bitmesini bekler.</summary>
+        /// <summary>Runs itself as administrator (UAC) and waits for it to finish.</summary>
         public static int RunElevated(string args)
         {
             try
@@ -97,7 +97,7 @@ namespace GoodByeIO.Service
                 p.WaitForExit();
                 return p.ExitCode;
             }
-            catch (Win32Exception) { return -1; } // kullanici UAC'i iptal etti
+            catch (Win32Exception) { return -1; } // the user cancelled UAC
         }
     }
 }

@@ -1,5 +1,40 @@
-GoodByeIO 4.7.1
+GoodByeIO 4.8.0
 ===============
+
+v4.8.0
+  - Yeni kısıtlama ekranı: Aygıtlar / Programlar / Dosyalar sekmeleri; anahtar açık = hesap kullanabilir.
+  - Hazır ayarlar (Serbest, Tamirci, Sıkı); yeni hesap oluştururken seçilebilir.
+  - Kapalı bir aygıt grubunda tek tek aygıtlara izin verilebilir.
+  - Sistem araçları (cmd, PowerShell, kayıt defteri, Görev Yöneticisi, betikler) ayrı ayrı açılabilir.
+  - Giriş yapamayan hesapta ayar gösterilmez.
+
+v4.7.6
+  - Kurulumdan önce kullanıcı sözleşmesi gösterilir; kabul edilmeden kurulmaz.
+
+v4.7.5
+  - "Engellenen işlem" uyarısı yalnız engellenen hesaba gösterilir; yönetici bunu tanılama kaydında görür.
+
+v4.7.4
+  - Güncellemeden sonra "Yeniden başlat" eski kopyayı gerçekten kapatır; oturum başına tek kopya çalışır.
+  - Bellek çıkarılınca gelen uyarı görünür (Gezgin yeniden başladıktan sonra gösterilir).
+  - Klasör listesinde yöneticinin yolu yerine "Hesabın kendi klasörü" yazar.
+
+v4.7.3
+  - İzinli klasörler için masaüstüne kısayol konur (Windows diski kapalıyken de açılır). Masaüstü her
+    zaman okunabilir kalır.
+  - Bellek çıkarılınca kısıtlı hesap masaüstünde kalır; yalnızca giriş yapamayan hesap kilit ekranına döner.
+  - "&" içeren yazılar doğru görünür.
+
+v4.7.2
+  - Disk gizleme, koruma geri geldiğinde de Gezgin yenilenerek uygulanır; gizli diskin simgesi (ve
+    "Özellikler" penceresi) görünmez.
+  - USB sorusu her takışta bir kez sorulur (giriş ekranında yanıtladıysanız masaüstünde tekrar çıkmaz).
+  - Koruma geri gelince yönetici olmayan açık oturumlar giriş ekranına döner.
+  - Lisans artık Apache 2.0.
+  - Giriş ekranındaki alt düğmeler ortalandı.
+  - Koruma bellekle durdurulunca bellek yeniden bağlanır ve görünür.
+  - Disk gizleme değişince o kullanıcının Gezgin'i yenilenir (açık klasör pencereleri kapanır).
+  - "Koruma yeniden açık" yalnızca sağ alttaki bildirimle söylenir.
 
 v4.7.1
   - "Komut satırını engelle" anahtarı diğerleriyle aynı yönde: açık = engelli. Kayıtlı ayarlar değişmez.

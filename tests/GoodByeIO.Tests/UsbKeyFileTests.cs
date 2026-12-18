@@ -14,7 +14,7 @@ public class UsbKeyFileTests
         string hash; var content = UsbKeyFile.Build(out hash, Stick);
         Assert.True(UsbKeyFile.Verify(content, hash, Stick.ToLowerInvariant()));
         Assert.StartsWith("GOODBYEIO-KEY v2", content);
-        // v1'de ikinci satir 32 baytlik gizli degerin kendisiydi.
+        // In v1 the second line was the 32-byte secret itself.
         Assert.NotEqual(32, Convert.FromBase64String(content.Split('\n')[1].Trim()).Length);
     }
 

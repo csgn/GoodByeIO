@@ -53,7 +53,10 @@ namespace GoodByeIO.Native
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
 
-        /// <summary>Surecin tam exe yolu (alinamazsa null).</summary>
+        /// <summary>Process handle used only to wait for exit (Zero on failure).</summary>
+        public static IntPtr OpenForWait(int pid) { return OpenProcess(0x00100000 /*SYNCHRONIZE*/, false, pid); }
+
+        /// <summary>Full exe path of a process (null if unavailable).</summary>
         public static string ProcessPath(int pid)
         {
             var h = OpenProcess(0x1000 /*QUERY_LIMITED_INFORMATION*/, false, pid);
@@ -75,7 +78,7 @@ namespace GoodByeIO.Native
         static extern bool ConvertSidToStringSid(IntPtr sid, out IntPtr str);
         [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
 
-        /// <summary>Verilen oturumdaki kullanicinin SID dizesi (hata: null).</summary>
+        /// <summary>SID string of the user in the given session (null on failure).</summary>
         public static string SessionUserSid(uint session)
         {
             IntPtr token;

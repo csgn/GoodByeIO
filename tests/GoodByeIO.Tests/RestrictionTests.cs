@@ -94,6 +94,14 @@ public class FolderPlanTests
     }
 
     [Fact]
+    public void Desktop_StaysReadable_SoFolderShortcutsCanBeSeen()
+    {
+        var d = Plan(new Profile(null, null, null, new[] { @"C:\Data" }));
+        Assert.DoesNotContain(@"C:\Users\a\Desktop", d);
+        Assert.Contains(@"C:\Users\a\Documents", d);
+    }
+
+    [Fact]
     public void HiddenDisk_DeniesRoot_SystemDiskIgnored()
     {
         Assert.Equal(new[] { @"D:\" }, Plan(new Profile(null, null, drives: new[] { "C", "D" })).ToArray());
@@ -122,7 +130,7 @@ public class SmallLogicTests
     {
         var t = PathTokens.Collapse(@"C:\Users\ali\Desktop", @"C:\Users");
         Assert.Equal(@"%USERPROFILE%\Desktop", t);
-        Assert.Equal(@"C:\Users\veli\Desktop", PathTokens.Expand(t, @"C:\Users\veli"));
+        Assert.Equal(@"C:\Users\bob\Desktop", PathTokens.Expand(t, @"C:\Users\bob"));
         Assert.Equal(@"C:\Users\Public\x", PathTokens.Collapse(@"C:\Users\Public\x", @"C:\Users"));
         Assert.Null(PathTokens.Expand(t, null));
     }
@@ -181,26 +189,26 @@ public class MasterUsbTests
         Directory.CreateDirectory(dir);
         var a = new Pc(dir);
         var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
-        a.Users.Users.Add(new UserDto { Name = "tamirci", Sid = "S-T" });
+        a.Users.Users.Add(new UserDto { Name = "repairer", Sid = "S-T" });
         a.Profiles.Set("S-T", new Profile(new[] { Category.Camera }, null, new[] { "word.exe" }));
         Assert.True(a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:", Password = "pw" }).Ok);
         var folder = Path.Combine(dir, ".goodbyeio");
         var config = Path.Combine(folder, MasterUsb.ConfigName);
         Assert.True(File.Exists(Path.Combine(folder, "install.bat")));
-        Assert.Equal(new[] { ".goodbyeio" }, new DirectoryInfo(dir).GetFileSystemInfos().Select(x => x.Name).ToArray()); // kokte baska dosya yok
+        Assert.Equal(new[] { ".goodbyeio" }, new DirectoryInfo(dir).GetFileSystemInfos().Select(x => x.Name).ToArray()); // no other file in the root
         var raw = File.ReadAllText(config);
-        Assert.DoesNotContain("tamirci", raw); Assert.DoesNotContain("word.exe", raw); Assert.DoesNotContain("UsbKeyHash", raw);
+        Assert.DoesNotContain("repairer", raw); Assert.DoesNotContain("word.exe", raw); Assert.DoesNotContain("UsbKeyHash", raw);
 
         var b = new Pc(dir);
         Assert.Equal(Err.Wrong, b.Call(new Request { Cmd = Cmd.InspectConfig, Name = config, MasterPassword = "nope" }).Error);
         Assert.Null(b.Call(new Request { Cmd = Cmd.InspectConfig, Name = config, MasterPassword = "pw" }).Users.Single().Sid);
-        var r = b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, MasterPassword = "pw", NewUsers = new[] { new NewUserDto { Name = "tamirci", Password = "x1" } } });
+        var r = b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, MasterPassword = "pw", NewUsers = new[] { new NewUserDto { Name = "repairer", Password = "x1" } } });
         Assert.True(r.Ok); Assert.Empty(r.Users);
         Assert.Equal(VerifyResult.Ok, b.Gate.Verify("pw"));
         Assert.Equal(a.Store.Current.UsbKeyHash, b.Store.Current.UsbKeyHash);
         Assert.Equal(Role.Admin, b.Roles.GetRole("S-1"));
-        Assert.Equal(Role.Viewer, b.Roles.GetRole("S-NEW-tamirci"));
-        Assert.Contains("word.exe", b.Profiles.Get("S-NEW-tamirci").Apps);
+        Assert.Equal(Role.Viewer, b.Roles.GetRole("S-NEW-repairer"));
+        Assert.Contains("word.exe", b.Profiles.Get("S-NEW-repairer").Apps);
     }
 
     [Fact]
@@ -232,7 +240,7 @@ public class MasterUsbTests
         Directory.CreateDirectory(dir);
         var a = new Pc(dir);
         var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
-        a.Users.Users.Add(new UserDto { Name = "tamirci", Sid = "S-T" });
+        a.Users.Users.Add(new UserDto { Name = "repairer", Sid = "S-T" });
         a.Profiles.Default = new Profile(new[] { Category.UsbStorage }, null);
         a.Profiles.Set("S-T", new Profile(new[] { Category.Camera }, null));
         Assert.True(a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:", Password = "pw", Source = source }).Ok);
@@ -305,5 +313,19 @@ public class ScreenshotAndSystemDriveTests
         Assert.Equal(12, hide); Assert.Equal(12, noView);
         FolderPlan.DriveMasks(new Profile(null, null), 'C', out hide, out noView);
         Assert.Equal(0, hide); Assert.Equal(0, noView);
+    }
+}
+
+public class DriveMaskChangeTests
+{
+    [Theory]
+    [InlineData(null, null, 0, 0, false)]  // no hidden disk at all: Explorer is not refreshed
+    [InlineData(4, 4, 4, 4, false)]
+    [InlineData(null, null, 4, 4, true)]
+    [InlineData(10, 10, 1, 1, true)]
+    [InlineData(4, 4, 0, 0, true)]
+    public void MasksChanged_ComparesNumbers(int? oldHide, int? oldNoView, int hide, int noView, bool changed)
+    {
+        Assert.Equal(changed, FolderPlan.MasksChanged(oldHide, oldNoView, hide, noView));
     }
 }

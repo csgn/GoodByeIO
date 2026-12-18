@@ -7,12 +7,12 @@ using System.Windows.Forms;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Acilir listede avatar ve alt yaziyla gosterilen oge.</summary>
+    /// <summary>Item shown in a drop-down with an avatar and a subtitle.</summary>
     public interface IAvatarItem
     {
         string Title { get; }
         string Subtitle { get; }
-        /// <summary>Avatardaki harf; null ise "kisiler" simgesi cizilir.</summary>
+        /// <summary>Letter in the avatar; if null the "people" glyph is drawn.</summary>
         string Initial { get; }
     }
 
@@ -29,7 +29,7 @@ namespace GoodByeIO.UI
             return string.IsNullOrWhiteSpace(name) ? "?" : name.Trim().Substring(0, 1).ToUpper(System.Globalization.CultureInfo.CurrentCulture);
         }
 
-        /// <summary>Ayni ad her zaman ayni rengi alir.</summary>
+        /// <summary>The same name always gets the same colour.</summary>
         public static void Draw(Graphics g, RectangleF r, IAvatarItem item)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -45,7 +45,7 @@ namespace GoodByeIO.UI
     {
         public string Title, Sub;
         public Glyph Glyph = Glyph.Document;
-        /// <summary>Simge ilk cizimde yuklenir (program listesi uzun olabilir).</summary>
+        /// <summary>The icon is loaded on first paint (the program list can be long).</summary>
         public Func<Image> LoadImage;
         public bool Checked;
         public object Tag;
@@ -62,7 +62,7 @@ namespace GoodByeIO.UI
         }
     }
 
-    /// <summary>Kendi cizdigimiz kaydirilabilir liste: coklu secim (isaret kutulu) ya da tek secim (acilir liste icin).</summary>
+    /// <summary>Our own owner-drawn scrollable list: multi-select (check boxes) or single-select (for drop-downs).</summary>
     public class PickList : DrawnControl
     {
         readonly List<ListEntry> _items = new List<ListEntry>();
@@ -221,7 +221,7 @@ namespace GoodByeIO.UI
         }
     }
 
-    /// <summary>Yerel ComboBox yerine buyuk, temali acilir liste.</summary>
+    /// <summary>A large, themed drop-down instead of the native ComboBox.</summary>
     public class DropDown : DrawnControl
     {
         public readonly List<object> Items = new List<object>();
@@ -265,7 +265,7 @@ namespace GoodByeIO.UI
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
 
-        /// <summary>Acilir listenin icerigi (test ve cizim icin ayri).</summary>
+        /// <summary>The drop-down's content (separate for testing and drawing).</summary>
         public PickList BuildList()
         {
             bool people = Items.Count > 0 && Items[0] is IAvatarItem;
@@ -278,7 +278,7 @@ namespace GoodByeIO.UI
 
         void Open()
         {
-            // Acikken dugmeye tiklamak listeyi kapatir; ayni tiklama yeniden acmasin.
+            // Clicking the button while open closes the list; the same click must not reopen it.
             if (!Enabled || Items.Count == 0 || (DateTime.UtcNow - _closedAt).TotalMilliseconds < 200) return;
             Focus();
             var list = BuildList();

@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Kilit ekranindayken masaustune kacisi saglayan kisayollari engeller (Win, Alt+Tab, Alt+F4, Ctrl+Esc, Ctrl+Shift+Esc...).</summary>
+    /// <summary>While the lock screen is up, blocks the shortcuts that escape to the desktop (Win, Alt+Tab, Alt+F4, Ctrl+Esc, Ctrl+Shift+Esc...).</summary>
     public sealed class KeyboardHook : IDisposable
     {
         delegate IntPtr Proc(int code, IntPtr w, IntPtr l);
@@ -39,13 +39,13 @@ namespace GoodByeIO.UI
                 bool block;
                 if (_screenshot)
                     block = key == Keys.PrintScreen || key == Keys.Snapshot ||   // PrtSc / Alt+PrtSc
-                            (win && shift && key == Keys.S);                      // Win+Shift+S (ekran alintisi)
+                            (win && shift && key == Keys.S);                      // Win+Shift+S (screen snip)
                 else
                     block =
                         key == Keys.LWin || key == Keys.RWin || key == Keys.Apps ||
                         (alt && (key == Keys.Tab || key == Keys.Escape || key == Keys.F4 || key == Keys.Space)) ||
                         (ctrl && key == Keys.Escape) ||
-                        (ctrl && shift && key == Keys.Escape);   // Gorev Yoneticisi kisayolu
+                        (ctrl && shift && key == Keys.Escape);   // Task Manager shortcut
                 if (block) return (IntPtr)1;
             }
             return CallNextHookEx(_hook, code, w, l);

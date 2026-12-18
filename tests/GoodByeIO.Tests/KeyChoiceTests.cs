@@ -45,6 +45,53 @@ public class KeyChoiceTests
         Assert.False(Status().Paused); Assert.Equal(before + 1, Status().ResumeId); Assert.Equal(1, signals);
     }
 
+    [Theory]
+    [InlineData("pause")]
+    [InlineData("stop")]
+    public void LiftingProtection_ReconnectsTheDrive_SoItShowsUp(string choice)
+    {
+        Use(choice);
+        Assert.Equal(1, usb.Reconnects);
+    }
+
+    [Theory]
+    [InlineData("pause")]
+    [InlineData("stop")]
+    [InlineData("ignore")]
+    public void AnyChoice_AnswersTheQuestionOnce_ForEveryScreen(string choice)
+    {
+        usb.KeyOfferId = 7;
+        Assert.True(Status().KeyOffer);
+        Assert.True(Use(choice).Ok);
+        Assert.False(Status().KeyOffer); Assert.Equal(7, Status().KeyAnsweredId);
+        Assert.False(Use("reset").Ok);   // an answered question cannot be used a second time
+
+        usb.KeyOfferId = 8;              // new insertion: asked again
+        Assert.True(Status().KeyOffer);
+    }
+
+    [Fact]
+    public void Ignore_ChangesNothing()
+    {
+        Assert.True(Use("ignore").Ok);
+        Assert.True(store.Current.Active); Assert.True(engine.IsActive); Assert.False(Status().Paused); Assert.True(gate.IsSet);
+    }
+
+    [Fact]
+    public void ProtectionComingBack_AsksSessionsToShowTheKioskAgain()
+    {
+        // true: restricted accounts see the kiosk again. false: only accounts that cannot sign in are locked.
+        var seen = new System.Collections.Generic.List<bool>(); h.ProtectionResumed += restricted => seen.Add(restricted);
+        Use("pause");
+        h.OnUsbKeyRemoved();
+        Assert.Equal(new[] { false }, seen); // USB removed: restricted stays on the desktop
+
+        var token = Call(new Request { Cmd = Cmd.Auth, Password = "pw" }, 1).Token;
+        Call(new Request { Cmd = Cmd.Deactivate, Password = "pw" }, 1);
+        Call(new Request { Cmd = Cmd.Activate, Token = token }, 1);
+        Assert.Equal(new[] { false, true }, seen); // turned on by hand: notice as before
+    }
+
     [Fact]
     public void Stop_StaysOffAfterRemoval_AndKeepsPassword()
     {
@@ -79,12 +126,12 @@ public class KeyChoiceTests
     }
 
     [Theory]
-    // kisitli kullanici: koruma acikken ya da anahtarla duraklatilmisken bellek kapali
+    // restricted user: drive closed while protection is on or paused by the key
     [InlineData(true, true, false, false, true)]
     [InlineData(true, false, true, false, true)]
-    [InlineData(true, false, false, false, false)] // koruma kapali: serbest
-    [InlineData(false, true, false, false, false)] // yonetici okuyabilir
-    [InlineData(true, false, false, true, true)]   // giris ekraninda
+    [InlineData(true, false, false, false, false)] // protection off: free
+    [InlineData(false, true, false, false, false)] // an administrator can read it
+    [InlineData(true, false, false, true, true)]   // on the sign-in screen
     public void KeyDrive_IsClosedToRestrictedUsers(bool restricted, bool active, bool paused, bool locked, bool closed)
     {
         Assert.Equal(closed, KeyPolicy.ShouldClose(restricted, active, paused, locked));

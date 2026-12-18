@@ -17,7 +17,7 @@ namespace GoodByeIO.Core
         static void Sync(string name)
         {
             var type = ScStartType(new WindowsRegistry().GetDword(@"SYSTEM\CurrentControlSet\Services\" + name, "Start"));
-            if (type == null) return; // surucu ya da onyukleme hizmeti: dokunma
+            if (type == null) return; // driver or boot service: leave it alone
             var psi = new ProcessStartInfo("sc.exe", "config " + name + " start= " + type) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
             using (var p = Process.Start(psi)) { p.StandardOutput.ReadToEnd(); p.WaitForExit(10000); }
         }
@@ -46,8 +46,8 @@ namespace GoodByeIO.Core
             using (var s = new ServiceController(name))
             {
                 if (s.Status == ServiceControllerStatus.Running) return;
-                // Baslangic turu kayit defterine dogrudan yazildigi icin Hizmet Denetim Yoneticisi hala "devre disi"
-                // sanabilir; bagimliliklariyla birlikte bildirilmezse yeniden baslatmaya kadar acilamaz.
+                // The start type is written straight to the registry, so the Service Control Manager may still think it is
+                // "disabled"; unless it is notified, dependencies included, it cannot be started until a reboot.
                 foreach (var d in s.ServicesDependedOn) using (d) Sync(d.ServiceName);
                 Sync(name);
                 s.Start(); s.WaitForStatus(ServiceControllerStatus.Running, Wait);

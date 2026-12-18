@@ -5,12 +5,13 @@ using System.Linq;
 using System.Diagnostics;
 using System.Threading;
 using System.Windows.Forms;
+using GoodByeIO.Core;
 using GoodByeIO.Ipc;
 using GoodByeIO.Service;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Tepsi uygulamasi: ikon (aktif/pasif), menu, acilir pencere ve giris kilidi.</summary>
+    /// <summary>Tray application: icon (on/off), menu, flyout window and sign-in lock.</summary>
     public class TrayApp : ApplicationContext
     {
         readonly NotifyIcon _icon = new NotifyIcon();
@@ -24,21 +25,24 @@ namespace GoodByeIO.UI
         int _lastViolation;
         bool _monitorNotified;
         bool _updated;
-        // Yalnizca kurulu kopya "guncellendi" der; indirilen bir exe'den calisan kopya demez.
+        // Only the installed copy says "updated"; a copy run from a downloaded exe does not.
         readonly bool _installed = string.Equals(Application.ExecutablePath, Installer.InstalledExe, StringComparison.OrdinalIgnoreCase);
         readonly UsbAnnouncer _announcer = new UsbAnnouncer(), _updateAnnouncer = new UsbAnnouncer();
-        Updater.Package _usbUpdate; // takili bellekteki daha yeni surum
-        /// <summary>Master USB'yi bu uygulama yaziyor: "takildi" diye sorulmaz.</summary>
+        Updater.Package _usbUpdate; // newer version on the plugged-in drive
+        /// <summary>This app is writing the Master USB: do not ask "plugged in".</summary>
         public void MasterUsbCreating(string drive) { _announcer.Created(drive); }
-        string _offeredConfig; // takili bellekteki ayar dosyasi
-        int _lastKeyOffer;
+        string _offeredConfig; // settings file on the plugged-in drive
+        int _lastKeyOffer, _lastAnswered;
         int? _lastResume;
+        readonly DelayedNotice _resumeNotice = new DelayedNotice(TimeSpan.FromSeconds(8));
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr FindWindow(string cls, string title);
         UsbPromptForm _usbPrompt;
 
         public TrayApp(EventWaitHandle showSignal, bool openNow)
         {
             _flyout = new FlyoutForm(this);
-            _flyout.CreateControl(); var _h = _flyout.Handle; // UI baglamini olustur
+            _flyout.CreateControl(); var _h = _flyout.Handle; // create the UI context
             _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             _icon.Icon = Theme.TrayIcon(false);
             _icon.Visible = true;
@@ -104,43 +108,44 @@ namespace GoodByeIO.UI
                 SetActive(r.Status.Active);
                 UpdateScreenshotHook(r.Status);
                 Notify(r.Status);
+                try { FolderShortcutSync.Apply(r.Status); } catch { } // failing to create shortcuts does not affect protection
                 if (r.Status.Role != _role) { _role = r.Status.Role ?? "Admin"; BuildMenu(); }
                 if (r.Status.SessionLocked && !_lock.IsOpen) { _flyout.HideFlyout(); _lock.Open(r.Status.Role); }
-                if (!r.Status.SessionLocked) await LookForMasterUsb(r.Status); // kilitliyken giris ekrani sorar
+                if (!r.Status.SessionLocked) await LookForMasterUsb(r.Status); // while locked the sign-in screen asks
                 CheckUpdated(r.Status);
                 AnnounceResume(r.Status);
             }
             finally { _polling = false; }
         }
 
-        /// <summary>Guncelleme baslatildi: pencerede ilerleme ve "yeniden baslat".</summary>
+        /// <summary>The update has started: progress in the window and "restart".</summary>
         public void ShowUpdating(string version)
         {
             _flyout.Reset(new UpdatingPage(version));
             _flyout.ShowAtTaskbar();
         }
 
-        // Anahtar cikarilip koruma geri geldiginde uyarir.
+        // Warns when the key is removed and protection comes back.
         void AnnounceResume(StatusDto st)
         {
             if (_lastResume.HasValue && st.ResumeId > _lastResume.Value)
             {
                 if (_usbPrompt != null && !_usbPrompt.IsDisposed) _usbPrompt.Close();
-                _icon.ShowBalloonTip(8000, Strings.T("app.name"), Strings.T("notify.resumed"), ToolTipIcon.Warning);
-                // Yoklamayi bekletmemek icin kutu ayri bir mesajla acilir.
-                _ui.Post(_ => MessageBox.Show(Strings.T("notify.resumed"), Strings.T("app.name"), MessageBoxButtons.OK, MessageBoxIcon.Warning), null);
+                _resumeNotice.Schedule(DateTime.UtcNow); // a warning shown while Explorer restarts is lost
             }
             _lastResume = st.ResumeId;
+            if (_resumeNotice.Due(DateTime.UtcNow, FindWindow("Shell_TrayWnd", null) != IntPtr.Zero))
+                _icon.ShowBalloonTip(8000, Strings.T("app.name"), Strings.T("notify.resumed"), ToolTipIcon.Warning);
         }
 
-        // Master USB takildiginda bildirim verir ve ne yapilacagini sorar.
+        // Notifies and asks what to do when the Master USB is plugged in.
         async System.Threading.Tasks.Task LookForMasterUsb(StatusDto st)
         {
             bool newKey = st.KeyOffer && st.KeyOfferId != _lastKeyOffer;
             if (newKey) _lastKeyOffer = st.KeyOfferId;
             bool newConfig = false, newUpdate = false;
             _usbUpdate = null;
-            if (_role == "Admin") // ayarlari yalnizca yonetici yukleyebilir
+            if (_role == "Admin") // only an administrator can import settings
             {
                 var present = new List<string>();
                 var updates = new List<Updater.Package>();
@@ -170,6 +175,12 @@ namespace GoodByeIO.UI
                 newUpdate = _updateAnnouncer.Fresh(updates.Select(u => u.Path + "|" + u.Version).ToList(), present) != null;
             }
             else _offeredConfig = null;
+            // If it was answered on the sign-in screen or in another session, do not ask again for the same insertion.
+            if (st.KeyAnsweredId != 0 && st.KeyAnsweredId != _lastAnswered)
+            {
+                _lastAnswered = _lastKeyOffer = st.KeyAnsweredId;
+                newKey = newConfig = false;
+            }
             if (!newKey && !newConfig && !newUpdate) return;
             if (_usbPrompt != null && !_usbPrompt.IsDisposed) _usbPrompt.Close();
             _icon.ShowBalloonTip(8000, Strings.T("app.name"), newUpdate ? Strings.T("notify.usbupdate", _usbUpdate.Version) : Strings.T("notify.master"), ToolTipIcon.Info);
@@ -178,7 +189,7 @@ namespace GoodByeIO.UI
             _usbPrompt.Activate();
         }
 
-        // Servis bizden yeni bir surumdeyse: yoneticiye "yeniden baslat" sunulur, kisitli oturumda sessizce yenilenir.
+        // If the service is newer than us: offer "restart" to an administrator, restart silently in a restricted session.
         void CheckUpdated(StatusDto st)
         {
             if (!_installed || Updater.Compare(st.Version, Updater.CurrentVersion) <= 0) return;
@@ -249,7 +260,7 @@ namespace GoodByeIO.UI
             Environment.Exit(0);
         }
 
-        /// <summary>Kurulumdan sonra kurulu kopyayi baslatir ve bu kopyayi kapatir.</summary>
+        /// <summary>Starts the installed copy after setup and closes this one.</summary>
         public void RestartFrom(string exe, string args = "")
         {
             _icon.Visible = false;

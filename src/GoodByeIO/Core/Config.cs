@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace GoodByeIO.Core
 {
-    /// <summary>Servisin kalici ayarlari (HKLM\SOFTWARE\GoodByeIO\Config).</summary>
+    /// <summary>The service's persistent settings (HKLM\SOFTWARE\GoodByeIO\Config).</summary>
     public class Config
     {
         public const string KeyPath = @"SOFTWARE\GoodByeIO\Config";
@@ -14,10 +14,10 @@ namespace GoodByeIO.Core
         public bool Tamper = true;
         public string UsbKeyDevice;
         public string UsbKeyHash;
-        /// <summary>Koruma anahtar takili oldugu surece durduruldu; cikarilinca geri acilir.</summary>
+        /// <summary>Protection is paused while the key is plugged in; it comes back when the key is removed.</summary>
         public bool PausedByKey;
 
-        /// <summary>Kilit yalnizca koruma aktifken gelir. "Windows ile baslat" sadece tepsiyi otomatik acar.</summary>
+        /// <summary>The lock appears only while protection is active. "Start with Windows" only auto-starts the tray.</summary>
         public bool LockRequired { get { return Active; } }
 
         public static Config Load(IRegistry r)

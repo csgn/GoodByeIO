@@ -8,7 +8,7 @@ using GoodByeIO.Service;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Acilista servis durumuna bakarken gosterilir.</summary>
+    /// <summary>Shown while checking the service state at start-up.</summary>
     public class LoadingPage : Page
     {
         public LoadingPage()
@@ -43,23 +43,26 @@ namespace GoodByeIO.UI
         {
             AddHero(Glyph.Shield, Theme.Accent);
             AddText(Strings.T("setup.install.title"), 15f, true);
-            var warn = Add(new Card { Height = 60, Fill = Color.FromArgb(254, 249, 231), Stroke = Color.FromArgb(234, 179, 8) }, 14);
-            var wb = new IconBadge { Glyph = Glyph.Warning, Size = new Size(30, 30), Location = new Point(12, 15), Fill = Color.Transparent, GlyphColor = Theme.Warning };
+            var warn = Add(new Card { Height = 74, Fill = Color.FromArgb(254, 249, 231), Stroke = Color.FromArgb(234, 179, 8) }, 14);
+            var wb = new IconBadge { Glyph = Glyph.Warning, Size = new Size(30, 30), Location = new Point(12, 22), Fill = Color.Transparent, GlyphColor = Theme.Warning };
             var wt = new TextLabel(Strings.T("setup.install.warn"), 9f, false, Color.FromArgb(146, 64, 14)) { Location = new Point(50, 10) }; wt.Fit(warn.Width - 60);
             warn.Controls.Add(wb); warn.Controls.Add(wt);
-            AddText(Strings.T("setup.install.text"), 10f, false, Theme.Muted, 24);
+            AddText(Strings.T("eula.title"), 10f, true);
+            Add(AgreementView.Text(200), 8);
+            var accept = Add(AgreementView.Accept(), 4);
             var err = AddError();
             var spin = new Spinner { Size = new Size(24, 24), Visible = false };
-            var btn = Add(new FlatButton { Text = Strings.T("setup.install.button"), Icon = Glyph.Shield, Height = 42 });
+            var btn = Add(new FlatButton { Text = Strings.T("setup.install.button"), Icon = Glyph.Shield, Height = 42, Enabled = false });
+            accept.CheckedChanged += (x, y) => btn.Enabled = accept.Checked;
             spin.Location = new Point(Pad, Y); Controls.Add(spin);
             btn.Click += async (s, e) =>
             {
-                btn.Enabled = false; btn.Text = Strings.T("setup.installing"); spin.Visible = true; err.Text = "";
-                int rc = await Task.Run(() => Installer.RunElevated("--install"));
+                btn.Enabled = accept.Enabled = false; btn.Text = Strings.T("setup.installing"); spin.Visible = true; err.Text = "";
+                int rc = await Task.Run(() => Installer.RunElevated(GoodByeIO.Core.Agreement.InstallArguments));
                 if (IsDisposed) return;
                 spin.Visible = false;
                 if (rc == 0 && File.Exists(Installer.InstalledExe)) { Shell.App.RestartFrom(Installer.InstalledExe); return; }
-                btn.Enabled = true; btn.Text = Strings.T("setup.install.button"); err.Text = Strings.T("setup.install.failed");
+                btn.Enabled = accept.Enabled = true; btn.Text = Strings.T("setup.install.button"); err.Text = Strings.T("setup.install.failed");
             };
         }
     }
@@ -81,7 +84,7 @@ namespace GoodByeIO.UI
             {
                 start.Enabled = retry.Enabled = false;
                 status.ForeColor = Theme.Muted; status.Text = Strings.T("svc.starting");
-                int rc = await Task.Run(() => Installer.RunElevated("--start-service")); // yonetici onayi ister
+                int rc = await Task.Run(() => Installer.RunElevated("--start-service")); // asks for administrator approval
                 if (IsDisposed) return;
                 start.Enabled = retry.Enabled = true;
                 if (rc == 0) { Shell.Reset(new LoadingPage()); return; }

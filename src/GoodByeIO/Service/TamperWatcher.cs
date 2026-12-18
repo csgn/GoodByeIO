@@ -8,7 +8,7 @@ using GoodByeIO.Native;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Kayit defteri degisikliklerini aninda yakalar (+3 sn yoklama) ve korumayi yeniden uygular.</summary>
+    /// <summary>Catches registry changes immediately (+3 s polling) and re-applies protection.</summary>
     public class TamperWatcher
     {
         static readonly string[] Keys =

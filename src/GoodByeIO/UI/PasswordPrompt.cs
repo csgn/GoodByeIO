@@ -5,7 +5,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Temali parola penceresi. Girilen parolayi servise dogrulatir; basarili yaniti dondurur, iptalde null.</summary>
+    /// <summary>Themed password window. Has the service verify the password; returns the successful response, null on cancel.</summary>
     public class PasswordPrompt : Form
     {
         readonly TextField _pw = new TextField(Strings.T("pw.placeholder"), true);

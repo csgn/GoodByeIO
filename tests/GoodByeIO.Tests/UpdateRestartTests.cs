@@ -46,7 +46,7 @@ public class UpdateRestartTests
         File.WriteAllText(exe, "v2");
         File.WriteAllText(exe + ".old", "v1");
         File.WriteAllText(Path.Combine(src, "GoodByeIO.exe"), "v3");
-        // Calisan bir exe silinemez ama adi degistirilebilir (FileShare.Delete bunu taklit etmez; silmeyi engelle).
+        // A running exe cannot be deleted but can be renamed (FileShare.Delete does not mimic this; block deletion).
         File.SetAttributes(exe + ".old", FileAttributes.ReadOnly);
         Updater.Swap(src, dst);
         Assert.Equal("v3", File.ReadAllText(exe));

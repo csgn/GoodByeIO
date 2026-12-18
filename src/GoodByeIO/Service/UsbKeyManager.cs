@@ -10,24 +10,24 @@ using GoodByeIO.Native;
 namespace GoodByeIO.Service
 {
     /// <summary>
-    /// USB anahtarini hazirlar, takildiginda dogrular (karari kullanici verir), kisitli kullaniciya bellegi kapatir
-    /// ve duraklatma sirasinda cikarildigini bildirir.
+    /// Prepares the USB key, verifies it on insertion (the user decides), closes the drive to restricted users
+    /// and reports when it is removed during a pause.
     /// </summary>
     public class UsbKeyManager : IUsbKeyService
     {
-        const string GuardPath = @"SOFTWARE\GoodByeIO\KeyGuard"; // kapattigimiz aygit: servis kapansa da geri acilabilsin
+        const string GuardPath = @"SOFTWARE\GoodByeIO\KeyGuard"; // the device we closed: can be reopened even if the service stops
         readonly ShieldEngine _e; readonly ConfigStore _store; readonly SessionLocks _locks; readonly PnpDeviceControl _pnp; readonly Logger _log; readonly IRegistry _reg;
         readonly object _guardLock = new object();
         volatile bool _busy;
         DateTime _lastAttempt = DateTime.MinValue, _absentSince = DateTime.MinValue;
-        bool _wasPresent;
+        bool _wasPresent, _offered; // the question was created for this insertion
         bool _armed = true;
 
         public bool KeyReady { get; private set; }
         public int KeyOfferId { get; private set; }
-        /// <summary>Duraklatma sirasinda anahtar cikarildi.</summary>
+        /// <summary>The key was removed during a pause.</summary>
         public Action Removed;
-        /// <summary>O an bilgisayari kullanan kisi kisitli mi (kimse yoksa: evet).</summary>
+        /// <summary>Is the person at the computer right now restricted (nobody: yes).</summary>
         public Func<bool> RestrictedUser = () => false;
 
         public UsbKeyManager(ShieldEngine e, ConfigStore store, SessionLocks locks, PnpDeviceControl pnp, Logger log, IRegistry reg)
@@ -37,7 +37,7 @@ namespace GoodByeIO.Service
 
         public bool Busy { get { return _busy; } }
 
-        /// <summary>Yeni hazirlanan anahtar takiliyken sorulmasin: once cikarilip yeniden takilmali.</summary>
+        /// <summary>Do not ask while a freshly prepared key is still plugged in: it has to be removed and inserted again.</summary>
         public void Disarm() { _armed = false; }
 
         public IReadOnlyList<DriveDto> ListDrives()
@@ -58,7 +58,7 @@ namespace GoodByeIO.Service
                             foreach (var ld in DriveQuery.LogicalDisks((string)d["DeviceID"]))
                                 res.Add(new DriveDto { Letter = ld.Key, Label = ld.Value, DeviceId = parent, Size = size });
                         }
-                        catch (Exception ex) { _log.Error("USB drive query failed (" + d["DeviceID"] + "): " + ex.Message); } // diger diskler listelenmeye devam eder
+                        catch (Exception ex) { _log.Error("USB drive query failed (" + d["DeviceID"] + "): " + ex.Message); } // the other disks are still listed
                     }
             }
             catch (Exception ex) { _log.Error("USB drive list failed: " + ex.Message); }
@@ -76,7 +76,7 @@ namespace GoodByeIO.Service
                 var path = paths[0];
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 foreach (var old in paths) if (File.Exists(old)) File.SetAttributes(old, FileAttributes.Normal);
-                if (File.Exists(paths[1])) File.Delete(paths[1]); // eski konumdaki gecersiz anahtar
+                if (File.Exists(paths[1])) File.Delete(paths[1]); // invalid key in the old location
                 File.WriteAllText(path, UsbKeyFile.Build(out hash, drive.DeviceId));
                 File.SetAttributes(path, FileAttributes.Hidden | FileAttributes.ReadOnly);
                 deviceId = drive.DeviceId;
@@ -86,34 +86,51 @@ namespace GoodByeIO.Service
             catch (Exception ex) { _log.Error("USB key write failed: " + ex.Message); hash = null; return false; }
         }
 
-        // ---------------- bellegi kapatma / acma ----------------
+        // ---------------- closing / opening the drive ----------------
 
         void Close(string deviceId)
         {
             lock (_guardLock)
             {
                 if (_reg.GetString(GuardPath, "Device") != null) return;
-                _reg.SetString(GuardPath, "Device", deviceId); // once kaydet
+                _reg.SetString(GuardPath, "Device", deviceId); // record first
                 if (_pnp.Disable(deviceId)) _log.Info("Key drive closed for the restricted user.");
                 else { _reg.Delete(GuardPath, "Device"); _log.Warn("Key drive could not be closed."); }
             }
         }
 
-        /// <summary>Kapattigimiz bellegi geri acar (yonetici geldi, koruma kalkti, servis duruyor).</summary>
+        /// <summary>Reopens the drive we closed (an administrator arrived, protection was lifted, the service is stopping).</summary>
         public void Open()
         {
             lock (_guardLock)
             {
                 var id = _reg.GetString(GuardPath, "Device");
                 if (id == null) return;
-                // Takili degilse kayit kalir: yeniden takildiginda acilir.
+                // If it is not plugged in the record stays: it is opened when inserted again.
                 if (_pnp.IsPresent(id) && _pnp.Enable(id)) { _reg.Delete(GuardPath, "Device"); _log.Info("Key drive opened again."); }
             }
         }
 
-        // ---------------- izleme ----------------
+        public void Reconnect()
+        {
+            var id = _store.Current.UsbKeyDevice;
+            if (id == null) return;
+            _busy = true; // so a restarting device is not taken for "removed"
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    Guard(_store.Current); // stays closed to the restricted user
+                    if (_reg.GetString(GuardPath, "Device") == null) _pnp.Restart(id);
+                }
+                catch (Exception ex) { _log.Warn("Key drive reconnect failed: " + ex.Message); }
+                finally { _busy = false; }
+            });
+        }
 
-        /// <summary>Izleyiciden her turda cagrilir.</summary>
+        // ---------------- monitoring ----------------
+
+        /// <summary>Called by the watcher on every tick.</summary>
         public void Tick()
         {
             if (_busy) return;
@@ -123,19 +140,18 @@ namespace GoodByeIO.Service
             bool present = _pnp.IsPresent(cfg.UsbKeyDevice);
             if (!present)
             {
-                _wasPresent = false; _armed = true; KeyReady = false;
-                if (!cfg.PausedByKey) { _absentSince = DateTime.MinValue; return; }
-                // Kisa sureli kayboluslara (aygitin yeniden baslamasi) karsi birkac saniye beklenir.
-                if (_absentSince == DateTime.MinValue) { _absentSince = DateTime.UtcNow; return; }
+                // Brief disappearances such as a device restart do not count as removal; otherwise the same insertion is asked again.
+                if (_absentSince == DateTime.MinValue) _absentSince = DateTime.UtcNow;
                 if ((DateTime.UtcNow - _absentSince).TotalSeconds < 4) return;
-                _absentSince = DateTime.MinValue;
+                _wasPresent = false; _armed = true; _offered = false; KeyReady = false;
+                if (!cfg.PausedByKey) return;
                 var removed = Removed; if (removed != null) removed();
                 return;
             }
             _absentSince = DateTime.MinValue;
 
             bool guarded = cfg.Active || _locks.Any;
-            bool ask = guarded && _armed && !KeyReady && !(_wasPresent && (DateTime.UtcNow - _lastAttempt).TotalSeconds < 60);
+            bool ask = guarded && _armed && !_offered && !(_wasPresent && (DateTime.UtcNow - _lastAttempt).TotalSeconds < 60);
             if (ask)
             {
                 _wasPresent = true; _lastAttempt = DateTime.UtcNow; _busy = true;
@@ -155,7 +171,7 @@ namespace GoodByeIO.Service
         void Verify(Config cfg)
         {
             _log.Info("USB unlock key device detected; verifying.");
-            Open(); // onceki takista kapatilmis olabilir
+            Open(); // may have been closed on the previous insertion
             bool lifted = _e.IsCategoryApplied(Category.UsbStorage);
             bool ok = false;
             try
@@ -182,10 +198,10 @@ namespace GoodByeIO.Service
             }
             finally
             {
-                // Kullanici karar verene kadar hicbir sey degismez: USB engeli geri konur, bellek kisitliya kapatilir.
+                // Nothing changes until the user decides: the USB block is put back, the drive is closed to restricted users.
                 Guard(_store.Current);
                 if (lifted && _store.Current.Active) _e.Apply(new[] { Category.UsbStorage });
-                if (ok) { KeyOfferId++; KeyReady = true; _log.Info("USB unlock key verified; waiting for the user's choice."); }
+                if (ok) { KeyOfferId++; KeyReady = true; _offered = true; _log.Info("USB unlock key verified; waiting for the user's choice."); }
                 else _log.Warn("USB unlock key invalid or unreadable.");
             }
         }

@@ -10,14 +10,14 @@
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>4.7.1</Version>
-    <AssemblyVersion>4.7.1.0</AssemblyVersion>
-    <FileVersion>4.7.1.0</FileVersion>
+    <Version>4.8.0</Version>
+    <AssemblyVersion>4.8.0.0</AssemblyVersion>
+    <FileVersion>4.8.0.0</FileVersion>
     <Product>GoodByeIO</Product>
     <Company>GoodByeIO</Company>
     <AssemblyTitle>GoodByeIO</AssemblyTitle>
     <Description>Per-user device, program and folder restrictions to protect a PC that others use.</Description>
-    <Copyright>GoodByeIO</Copyright>
+    <Copyright>Copyright 2026 Sergen Çepoğlu. Apache License 2.0.</Copyright>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>

@@ -8,7 +8,7 @@ using GoodByeIO.Ipc;
 
 namespace GoodByeIO.UI
 {
-    /// <summary>Oturum acilisinda tum ekranlari kaplayan GoodByeIO kilidi. Servis kilidi kaldirana kadar kapanmaz.</summary>
+    /// <summary>GoodByeIO lock covering every screen at sign-in. Stays until the service lifts the lock.</summary>
     public class LockScreen
     {
         readonly List<LockForm> _forms = new List<LockForm>();
@@ -117,7 +117,7 @@ namespace GoodByeIO.UI
 
             _err = new Label { Bounds = new Rectangle(x, y + 490, W, 24), ForeColor = Color.FromArgb(252, 165, 165), BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleCenter, Font = Theme.Ui(9.5f) };
             var hint = Center(Strings.T("lock.usbhint"), 9f, false, Color.FromArgb(100, 116, 139), Height - 96, 22);
-            // Kullanici kilitte mahsur kalmasin: kapat / yeniden baslat.
+            // So the user is never stuck on the lock: shut down / restart.
             var signOut = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.signout"), Icon = Glyph.User, Bounds = new Rectangle(Width / 2 - 316, Height - 64, 200, 40) };
             var shut = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.shutdown"), Icon = Glyph.Power, Bounds = new Rectangle(Width / 2 - 100, Height - 64, 200, 40) };
             var restart = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("lock.restart"), Icon = Glyph.Refresh, Bounds = new Rectangle(Width / 2 + 116, Height - 64, 200, 40) };
@@ -132,7 +132,9 @@ namespace GoodByeIO.UI
             if (_role == "Blocked")
             {
                 _pw.Visible = false; unlock.Visible = false; forgot.Visible = false;
-                text.Visible = false; hint.Visible = false; signOut.Visible = false; // buyuk dugme zaten var
+                text.Visible = false; hint.Visible = false; signOut.Visible = false; // the large button is already there
+                // The two remaining buttons are centred again.
+                shut.Left = Width / 2 - shut.Width - 8; restart.Left = Width / 2 + 8;
                 var managed = new TextLabel(Strings.T("lock.managed"), 11f, false, Color.FromArgb(203, 213, 225)) { TextAlign = ContentAlignment.MiddleCenter, Location = new Point(0, 0) };
                 managed.Fit(W);
                 var leave = new FlatButton { Text = Strings.T("lock.signout"), Icon = Glyph.User, Bounds = new Rectangle(0, managed.Height + 24, W, 42) };
@@ -144,12 +146,12 @@ namespace GoodByeIO.UI
             reset.Click += (s, e) => Recover();
         }
 
-        // Kisitli kullanici: parola yok; neler acik/kapali gosterilir ve "Devam et" ile masaustune gecilir.
+        // Restricted user: no password; shows what is open/blocked and "Continue" goes to the desktop.
         async void ShowInfo(int x, int y, int w, Label hint)
         {
             _unlockPanel.Visible = false; hint.Visible = false;
             const int cardW = 440;
-            // Bilgi karti kendi basligini tasir; logo ve baslik gizlenir, kart dikeyde ortalanir.
+            // The information card has its own heading; logo and title are hidden and the card is centred vertically.
             foreach (Control c in Controls) if (c.Top < y + 180 && c != _unlockPanel) c.Visible = false;
             int cardH = Math.Max(220, Math.Min(640, Height - 200));
             int cardTop = Math.Max(24, (Height - 90 - cardH - 58) / 2);
@@ -173,7 +175,7 @@ namespace GoodByeIO.UI
         Panel _keyBar;
         int _ignoredOffer;
 
-        /// <summary>Giris ekraninda Master USB takildiginda ustte cikan soru.</summary>
+        /// <summary>The question shown on top of the sign-in screen when the Master USB is plugged in.</summary>
         public void ShowKeyOffer(bool offered, int id)
         {
             if (!offered || id == _ignoredOffer) { if (_keyBar != null) _keyBar.Visible = false; return; }
@@ -198,7 +200,11 @@ namespace GoodByeIO.UI
                 choice("usbprompt.stop", "stop", new Rectangle(364, 46, 336, 38));
                 choice("usbprompt.reset", "reset", new Rectangle(20, 92, 336, 34));
                 var no = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("usbprompt.later"), Bounds = new Rectangle(364, 92, 336, 34) };
-                no.Click += (s, e) => { _ignoredOffer = (int)_keyBar.Tag; _keyBar.Visible = false; };
+                no.Click += async (s, e) =>
+                {
+                    _ignoredOffer = (int)_keyBar.Tag; _keyBar.Visible = false;
+                    await Svc.CallAsync(new Request { Cmd = Cmd.UseKey, Source = "ignore" });
+                };
                 _keyBar.Controls.Add(no);
                 Controls.Add(_keyBar);
                 System.Media.SystemSounds.Exclamation.Play();

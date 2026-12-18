@@ -13,9 +13,9 @@ public class PasswordGateTests
     public void Set_Then_Verify_Ok()
     {
         var g = G(); Assert.False(g.IsSet);
-        g.Set("sifre123");
+        g.Set("secret123");
         Assert.True(g.IsSet);
-        Assert.Equal(VerifyResult.Ok, g.Verify("sifre123"));
+        Assert.Equal(VerifyResult.Ok, g.Verify("secret123"));
     }
 
     [Fact]

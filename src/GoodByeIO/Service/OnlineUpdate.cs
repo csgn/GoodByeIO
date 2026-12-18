@@ -22,8 +22,8 @@ namespace GoodByeIO.Service
     }
 
     /// <summary>
-    /// GitHub release'lerinden yeni surum arar ve indirir (arayuzde, kullanici yetkisiyle calisir).
-    /// Kurulum yine zip guncelleyicisiyle yapilir. Ag istegi yalnizca guncelleme sayfasi acildiginda gider.
+    /// Looks for and downloads a new version from GitHub releases (in the UI, with the user's rights).
+    /// Installation still goes through the zip updater. The network is used only when the update page is open.
     /// </summary>
     public static class OnlineUpdate
     {
@@ -44,7 +44,7 @@ namespace GoodByeIO.Service
             [DataMember(Name = "assets")] public AssetDto[] Assets = null;
         }
 
-        /// <summary>En yuksek surumlu, ozeti (SHA-256) bilinen paket; on surumler dahil.</summary>
+        /// <summary>The highest version whose digest (SHA-256) is known; pre-releases included.</summary>
         public static ReleaseInfo Newest(string json)
         {
             ReleaseInfo best = null;
@@ -62,7 +62,7 @@ namespace GoodByeIO.Service
             return best;
         }
 
-        /// <summary>Baglanti kurulamadiysa (DNS, ag yok, zaman asimi) true; sunucu yanit verdiyse false.</summary>
+        /// <summary>True if no connection could be made (DNS, no network, timeout); false if the server answered.</summary>
         public static bool IsOffline(Exception ex)
         {
             var web = ex as WebException ?? ex.InnerException as WebException;
@@ -94,7 +94,7 @@ namespace GoodByeIO.Service
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var c = new Client();
-            c.Headers[HttpRequestHeader.UserAgent] = "GoodByeIO-updater"; // GitHub API bunu zorunlu tutar
+            c.Headers[HttpRequestHeader.UserAgent] = "GoodByeIO-updater"; // required by the GitHub API
             return c;
         }
 
@@ -107,7 +107,7 @@ namespace GoodByeIO.Service
                 return string.Equals(BitConverter.ToString(sha.ComputeHash(s)).Replace("-", ""), sha256, StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Paketi indirir ve ozetini dogrular; dosya yolunu dondurur (ozet tutmazsa null). Ag hatasi firlatilir.</summary>
+        /// <summary>Downloads the package and verifies its digest; returns the file path (null on mismatch). Network errors are thrown.</summary>
         public static string Download(ReleaseInfo release)
         {
             var dir = Path.Combine(Path.GetTempPath(), "GoodByeIO-download-" + Guid.NewGuid().ToString("N"));

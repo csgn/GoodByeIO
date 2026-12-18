@@ -6,7 +6,7 @@ using System.Text;
 
 namespace GoodByeIO.Core
 {
-    /// <summary>Parola ile sifreleme: PBKDF2 -> AES-256-CBC + HMAC-SHA256 (once sifrele, sonra dogrula).</summary>
+    /// <summary>Password-based encryption: PBKDF2 -> AES-256-CBC + HMAC-SHA256 (encrypt, then MAC).</summary>
     public static class Sealed
     {
         const string Header = "GOODBYEIO-SEALED v1";
@@ -41,7 +41,7 @@ namespace GoodByeIO.Core
             return Header + "\r\n" + Convert.ToBase64String(body.Concat(Mac(keys, body, body.Length)).ToArray()) + "\r\n";
         }
 
-        /// <summary>Parola yanlissa, icerik bozulmussa ya da bicim taninmiyorsa null.</summary>
+        /// <summary>null if the password is wrong, the content is corrupt or the format is unknown.</summary>
         public static string Open(string sealedText, string passphrase)
         {
             if (sealedText == null || string.IsNullOrEmpty(passphrase)) return null;

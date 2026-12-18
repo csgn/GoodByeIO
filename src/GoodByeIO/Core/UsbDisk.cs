@@ -6,7 +6,7 @@ namespace GoodByeIO.Core
     {
         static bool Pre(string s, string p) { return s != null && s.StartsWith(p, StringComparison.OrdinalIgnoreCase); }
 
-        /// <summary>UASP bellekler "SCSI" arayuzu ile gorunur; ust aygit USB ise yine USB diskidir.</summary>
+        /// <summary>UASP sticks show up with a "SCSI" interface; if the parent device is USB it is still a USB disk.</summary>
         public static bool IsUsb(string interfaceType, string pnpId, string parentId)
         {
             return string.Equals(interfaceType, "USB", StringComparison.OrdinalIgnoreCase)

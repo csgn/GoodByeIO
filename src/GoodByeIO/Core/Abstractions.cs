@@ -24,7 +24,7 @@ namespace GoodByeIO.Core
     {
         public string InstanceId;
         public string Name;
-        public Category? Category; // null = HID / diger
+        public Category? Category; // null = HID / other
         public bool IsHid;
         public bool Disabled;
     }

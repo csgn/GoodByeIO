@@ -34,11 +34,11 @@ namespace GoodByeIO.Service
         [DataMember] public bool Tamper;
         [DataMember] public bool Active;
         [DataMember] public ProfileDto Default;
-        [DataMember] public bool ReplaceProfiles; // tek profilli bellek: Default herkese uygulanir
+        [DataMember] public bool ReplaceProfiles; // single-profile drive: Default applies to everyone
         [DataMember] public MasterUserDto[] Users;
     }
 
-    /// <summary>Master USB: kurulum dosyalari + yapilandirma + kilit acma anahtari yazar ve geri yukler.</summary>
+    /// <summary>Master USB: writes setup files + configuration + unlock key, and loads them back.</summary>
     public class MasterUsb
     {
         public const string Folder = UsbKeyFile.Folder;
@@ -60,7 +60,7 @@ namespace GoodByeIO.Service
             if (string.IsNullOrEmpty(value)) _reg.Delete(PasswordGate.AuthPath, name); else _reg.SetString(PasswordGate.AuthPath, name, value);
         }
 
-        /// <param name="source">"all" (tum hesaplar), "default" (yalnizca varsayilan) ya da ayari kopyalanacak hesabin SID'i.</param>
+        /// <param name="source">"all" (every account), "default" (default profile only) or the SID of the account whose settings are copied.</param>
         public Response Create(string drive, string password, string source)
         {
             var single = !string.IsNullOrEmpty(source) && source != "all";
@@ -103,7 +103,7 @@ namespace GoodByeIO.Service
 
         public bool Has(string drive) { return File.Exists(Path.Combine(RootOf(drive), Folder, ConfigName)); }
 
-        /// <summary>Master USB dosyalarini siler (yalnizca bizim yazdiklarimiz); anahtar kaydi bu bellege aitse onu da kaldirir.</summary>
+        /// <summary>Deletes the Master USB files (only those we wrote); also removes the key registration if it belongs to this drive.</summary>
         public Response Remove(string drive)
         {
             var d = _usb.ListDrives().FirstOrDefault(x => string.Equals(x.Letter, drive, StringComparison.OrdinalIgnoreCase));
@@ -115,7 +115,7 @@ namespace GoodByeIO.Service
                 foreach (var name in new[] { "GoodByeIO.exe", "GoodByeIO.exe.config", ConfigName, "install.bat", UsbKeyFile.FileName })
                     Delete(Path.Combine(folder, name));
                 if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
-                // 4.0-4.3 surumleri dosyalari koke yaziyordu.
+                // Versions 4.0-4.3 wrote the files to the root.
                 if (File.Exists(Path.Combine(root, "goodbyeio-config.json")))
                     foreach (var name in new[] { "goodbyeio-config.json", "kur.bat", "GoodByeIO.exe", "GoodByeIO.exe.config" }) Delete(Path.Combine(root, name));
                 Delete(Path.Combine(root, UsbKeyFile.FileName));
@@ -130,7 +130,7 @@ namespace GoodByeIO.Service
         static void Delete(string file)
         {
             if (!File.Exists(file)) return;
-            File.SetAttributes(file, FileAttributes.Normal); // anahtar gizli+salt okunur yazilir
+            File.SetAttributes(file, FileAttributes.Normal); // the key is written hidden + read-only
             File.Delete(file);
         }
 
@@ -144,7 +144,7 @@ namespace GoodByeIO.Service
                 if (json == null) { error = Err.Wrong; return null; }
                 var d = Json.Read<MasterConfigDto>(json);
                 if (d == null || d.Format != 1 || d.Auth == null || string.IsNullOrEmpty(d.Auth.Hash) || string.IsNullOrEmpty(d.Auth.Salt)) return null;
-                // Bozuk base64 parola denetimini kalici olarak kirar; bastan reddet.
+                // Broken base64 would permanently break password verification; reject it up front.
                 Convert.FromBase64String(d.Auth.Hash); Convert.FromBase64String(d.Auth.Salt);
                 return d;
             }
@@ -156,7 +156,7 @@ namespace GoodByeIO.Service
             return local.FirstOrDefault(u => string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase));
         }
 
-        /// <summary>Yapilandirmadaki hesaplar; Sid bos ise bu bilgisayarda yok demektir.</summary>
+        /// <summary>Accounts in the configuration; an empty Sid means it does not exist on this computer.</summary>
         public Response Inspect(string path, string password)
         {
             string error;
@@ -178,11 +178,11 @@ namespace GoodByeIO.Service
             if (d == null) return Response.Fail(error);
             Put("Hash", d.Auth.Hash); Put("Salt", d.Auth.Salt); Put("Iter", d.Auth.Iter);
             Put("RecHash", d.Auth.RecHash); Put("RecSalt", d.Auth.RecSalt);
-            _usb.Disarm(); // takili anahtar yuklemeden hemen sonra korumayi kapatmasin
+            _usb.Disarm(); // a plugged-in key must not turn protection off right after importing
             _store.Mutate(c => { c.UsbKeyDevice = d.UsbKeyDevice; c.UsbKeyHash = d.UsbKeyHash; c.StartWithWindows = d.StartWithWindows; c.Tamper = d.Tamper; });
             if (d.ReplaceProfiles) foreach (var old in _profiles.Sids().ToList()) _profiles.Remove(old);
             if (d.Default != null) _profiles.Default = CommandHandler.FromDto(d.Default);
-            _roles.SetRole(callerSid, Role.Admin); // yukleyen her zaman yonetici kalir
+            _roles.SetRole(callerSid, Role.Admin); // the importer always stays an administrator
 
             var local = _users.ListLocalUsers();
             var skipped = new List<UserDto>();

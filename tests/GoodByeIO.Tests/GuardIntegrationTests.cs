@@ -5,7 +5,7 @@ using GoodByeIO.Core;
 using GoodByeIO.Service;
 using Xunit;
 
-// Gercek surecler uzerinde calisir; yalnizca testin kendi baslattigi surecleri tarar.
+// Runs on real processes; only scans the ones the test started itself.
 public class GuardIntegrationTests
 {
     static Process Start(string exe, string args)
@@ -26,7 +26,7 @@ public class GuardIntegrationTests
 
     [Theory]
     [InlineData("cmd.exe")]
-    [InlineData("taskmgr.exe")] // gercek Gorev Yoneticisi yukseltme ister; ayni adli zararsiz bir kopya kullanilir
+    [InlineData("taskmgr.exe")] // the real Task Manager needs elevation; a harmless copy with the same name is used
     public void RestrictedUser_ShellToolIsKilled(string name)
     {
         var dir = Path.Combine(Path.GetTempPath(), "gbio-guard-" + Guid.NewGuid().ToString("N"));

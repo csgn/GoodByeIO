@@ -11,7 +11,7 @@ using GoodByeIO.Native;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>Yerel named pipe sunucusu. Istemcinin Windows oturumu cekirdekten okunur (sahtelenemez).</summary>
+    /// <summary>Local named pipe server. The client's Windows session is read from the kernel (cannot be spoofed).</summary>
     public class PipeServer
     {
         readonly CommandHandler _h; readonly Logger _log;
