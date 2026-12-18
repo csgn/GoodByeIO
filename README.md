@@ -67,7 +67,14 @@ A restricted user is told up front what is available. No password is needed to c
 
 **One drive, two jobs.** A Master USB is your spare key and also sets up all your other computers. It holds the unlock key, the installer and the settings you choose.
 
-When it is plugged in, GoodByeIO asks what to do, on the desktop and on the sign-in screen; nothing changes until you choose.
+When it is plugged in, GoodByeIO asks what to do, on the desktop and on the sign-in screen; nothing changes until you choose:
+
+- **Pause while the drive is plugged in.** Protection comes back, with a warning, when you remove it.
+- **Turn protection off.** Stays off until you turn it on again.
+- **Forgot the password? Reset it.**
+- **Ignore.**
+
+Restricted accounts cannot read or change the drive while protection is on or paused.
 
 1. Go to **Settings → Master USB → Create Master USB** and choose what goes on the drive: all accounts, only the default settings, or one account's settings for everyone.
 2. On the other PC, open the `.goodbyeio` folder on the drive and run `install.bat`.
@@ -87,6 +94,8 @@ A running GoodByeIO also notices the drive and offers to load the settings.
 <img src="docs/images/update.png" width="300" align="right" alt="Offline software update page">
 
 **Online.** Open **Settings → Software update**. GoodByeIO checks this repository's releases, and **Download and update** installs the newest one after you enter your password. The download is checked against the SHA-256 that GitHub publishes. GoodByeIO contacts GitHub only while this page is open.
+
+**From the USB drive.** Copy a newer `GoodByeIO-x.y.z.zip` into the `.goodbyeio` folder of your Master USB. When an administrator plugs it in, GoodByeIO offers to install it.
 
 **Offline.**
 
@@ -120,6 +129,8 @@ The interface is available in English and Turkish.
 - Another administrator, Safe Mode, or removing the disk can get around any of this. Use BitLocker for disk-level protection.
 
 ## Troubleshooting
+
+Open **Settings → Troubleshoot** (also available when the service is stopped). It checks the service, protection, versions, your role and recent errors, can start the service, and copies a report you can send when asking for help.
 
 The service logs to `C:\ProgramData\GoodByeIO\goodbyeio.log`. For each signed-in session it records whether the account is restricted, exempt as an administrator, or whether protection is off.
 

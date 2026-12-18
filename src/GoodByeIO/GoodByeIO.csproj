@@ -10,9 +10,9 @@
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>4.4.0</Version>
-    <AssemblyVersion>4.4.0.0</AssemblyVersion>
-    <FileVersion>4.4.0.0</FileVersion>
+    <Version>4.7.0</Version>
+    <AssemblyVersion>4.7.0.0</AssemblyVersion>
+    <FileVersion>4.7.0.0</FileVersion>
     <Product>GoodByeIO</Product>
     <Company>GoodByeIO</Company>
     <AssemblyTitle>GoodByeIO</AssemblyTitle>

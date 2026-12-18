@@ -14,7 +14,7 @@ namespace GoodByeIO.Service
         }
 
         Logger _log; ConfigStore _store; SessionManager _sessions; TamperWatcher _watcher; PipeServer _pipe; LockPolicy _policy; HardeningPolicy _hardening;
-        RestrictionEnforcer _enforcer; Action _syncActive;
+        RestrictionEnforcer _enforcer; Action _syncActive; UsbKeyManager _usb;
         volatile bool _uninstalling, _relaxed;
 
         public GoodByeService()
@@ -36,7 +36,8 @@ namespace GoodByeIO.Service
             var locks = new SessionLocks();
             _policy = new LockPolicy(reg);
             _hardening = new HardeningPolicy(reg);
-            var usb = new UsbKeyManager(engine, _store, locks, pnp, _log);
+            var usb = new UsbKeyManager(engine, _store, locks, pnp, _log, reg);
+            _usb = usb;
             var roles = new RoleStore(reg);
             var feed = new ViolationFeed(() => DateTime.Now);
             var profiles = new ProfileStore(reg);
@@ -49,6 +50,9 @@ namespace GoodByeIO.Service
             _enforcer = new RestrictionEnforcer(_store, profiles, roles, users, reg, catalog, _log, kind => feed.Report(kind), exe);
             var handler = new CommandHandler(engine, gate, _store, pnp, _log, locks, usb, roles, sidOf, users, feed, profiles, activeSid, () => DateTime.Now);
             handler.RestrictionsChanged += _enforcer.Reconcile;
+            handler.Explain = _enforcer.Explain;
+            usb.Removed = handler.OnUsbKeyRemoved;
+            usb.RestrictedUser = () => { var sid = activeSid(); return sid == null || (roles.IsConfigured && roles.GetRole(sid) != Role.Admin); };
             handler.AppCatalog = catalog.List;
             handler.Master = new MasterUsb(reg, usb, _store, profiles, roles, users, _log, exe);
             _syncActive = () =>
@@ -143,6 +147,7 @@ namespace GoodByeIO.Service
             {
                 if (_sessions != null) _sessions.Stop();
                 if (_enforcer != null) _enforcer.Stop();
+                if (_usb != null) _usb.Open(); // servis yokken bellek kapali kalmasin
                 if (_watcher != null) _watcher.Stop();
                 if (_pipe != null) _pipe.Stop();
                 if (_policy != null) _policy.Release();

@@ -26,9 +26,13 @@ namespace GoodByeIO.UI
         bool _updated;
         // Yalnizca kurulu kopya "guncellendi" der; indirilen bir exe'den calisan kopya demez.
         readonly bool _installed = string.Equals(Application.ExecutablePath, Installer.InstalledExe, StringComparison.OrdinalIgnoreCase);
-        readonly HashSet<string> _seenConfigs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly UsbAnnouncer _announcer = new UsbAnnouncer(), _updateAnnouncer = new UsbAnnouncer();
+        Updater.Package _usbUpdate; // takili bellekteki daha yeni surum
+        /// <summary>Master USB'yi bu uygulama yaziyor: "takildi" diye sorulmaz.</summary>
+        public void MasterUsbCreating(string drive) { _announcer.Created(drive); }
         string _offeredConfig; // takili bellekteki ayar dosyasi
         int _lastKeyOffer;
+        int? _lastResume;
         UsbPromptForm _usbPrompt;
 
         public TrayApp(EventWaitHandle showSignal, bool openNow)
@@ -104,8 +108,29 @@ namespace GoodByeIO.UI
                 if (r.Status.SessionLocked && !_lock.IsOpen) { _flyout.HideFlyout(); _lock.Open(r.Status.Role); }
                 if (!r.Status.SessionLocked) await LookForMasterUsb(r.Status); // kilitliyken giris ekrani sorar
                 CheckUpdated(r.Status);
+                AnnounceResume(r.Status);
             }
             finally { _polling = false; }
+        }
+
+        /// <summary>Guncelleme baslatildi: pencerede ilerleme ve "yeniden baslat".</summary>
+        public void ShowUpdating(string version)
+        {
+            _flyout.Reset(new UpdatingPage(version));
+            _flyout.ShowAtTaskbar();
+        }
+
+        // Anahtar cikarilip koruma geri geldiginde uyarir.
+        void AnnounceResume(StatusDto st)
+        {
+            if (_lastResume.HasValue && st.ResumeId > _lastResume.Value)
+            {
+                if (_usbPrompt != null && !_usbPrompt.IsDisposed) _usbPrompt.Close();
+                _icon.ShowBalloonTip(8000, Strings.T("app.name"), Strings.T("notify.resumed"), ToolTipIcon.Warning);
+                // Yoklamayi bekletmemek icin kutu ayri bir mesajla acilir.
+                _ui.Post(_ => MessageBox.Show(Strings.T("notify.resumed"), Strings.T("app.name"), MessageBoxButtons.OK, MessageBoxIcon.Warning), null);
+            }
+            _lastResume = st.ResumeId;
         }
 
         // Master USB takildiginda bildirim verir ve ne yapilacagini sorar.
@@ -113,9 +138,12 @@ namespace GoodByeIO.UI
         {
             bool newKey = st.KeyOffer && st.KeyOfferId != _lastKeyOffer;
             if (newKey) _lastKeyOffer = st.KeyOfferId;
-            bool newConfig = false;
+            bool newConfig = false, newUpdate = false;
+            _usbUpdate = null;
             if (_role == "Admin") // ayarlari yalnizca yonetici yukleyebilir
             {
+                var present = new List<string>();
+                var updates = new List<Updater.Package>();
                 var found = await System.Threading.Tasks.Task.Run(() =>
                 {
                     var res = new List<string>();
@@ -125,23 +153,27 @@ namespace GoodByeIO.UI
                         try
                         {
                             if (d.Name.Equals(system, StringComparison.OrdinalIgnoreCase) || d.DriveType == DriveType.Network || !d.IsReady) continue;
+                            present.Add(d.Name);
                             var path = Path.Combine(d.Name, MasterUsb.Folder, MasterUsb.ConfigName);
                             if (File.Exists(path)) res.Add(path);
+                            var update = Updater.FindNewer(Path.Combine(d.Name, MasterUsb.Folder), Updater.CurrentVersion);
+                            if (update != null) updates.Add(update);
                         }
                         catch { }
                     }
                     return res;
                 });
-                _seenConfigs.RemoveWhere(p => !found.Contains(p, StringComparer.OrdinalIgnoreCase));
-                var fresh = found.FirstOrDefault(p => !_seenConfigs.Contains(p));
-                if (fresh != null) { _seenConfigs.Add(fresh); newConfig = true; }
+                var fresh = _announcer.Fresh(found, present);
+                newConfig = fresh != null;
                 _offeredConfig = fresh ?? found.FirstOrDefault();
+                _usbUpdate = updates.FirstOrDefault();
+                newUpdate = _updateAnnouncer.Fresh(updates.Select(u => u.Path + "|" + u.Version).ToList(), present) != null;
             }
             else _offeredConfig = null;
-            if (!newKey && !newConfig) return;
+            if (!newKey && !newConfig && !newUpdate) return;
             if (_usbPrompt != null && !_usbPrompt.IsDisposed) _usbPrompt.Close();
-            _icon.ShowBalloonTip(8000, Strings.T("app.name"), Strings.T("notify.master"), ToolTipIcon.Info);
-            _usbPrompt = new UsbPromptForm(st.KeyOffer, _offeredConfig);
+            _icon.ShowBalloonTip(8000, Strings.T("app.name"), newUpdate ? Strings.T("notify.usbupdate", _usbUpdate.Version) : Strings.T("notify.master"), ToolTipIcon.Info);
+            _usbPrompt = new UsbPromptForm(st.KeyOffer, _offeredConfig, _usbUpdate, this);
             _usbPrompt.Show();
             _usbPrompt.Activate();
         }

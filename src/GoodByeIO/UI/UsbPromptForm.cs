@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using GoodByeIO.Ipc;
+using GoodByeIO.Service;
 
 namespace GoodByeIO.UI
 {
@@ -12,7 +13,7 @@ namespace GoodByeIO.UI
 
         /// <param name="key">Takili bellek bu bilgisayarin anahtari: korumayi kapatma secenegi.</param>
         /// <param name="configPath">Bellekteki ayar dosyasi (yalnizca yonetici); null ise yukleme secenegi yok.</param>
-        public UsbPromptForm(bool key, string configPath)
+        public UsbPromptForm(bool key, string configPath, Updater.Package update = null, TrayApp app = null)
         {
             Text = "GoodByeIO";
             StartPosition = FormStartPosition.CenterScreen; TopMost = true; FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -31,15 +32,38 @@ namespace GoodByeIO.UI
                 Controls.Add(b); y += 52;
                 return b;
             };
-            if (configPath != null)
-                add("usbprompt.load", ButtonKind.Primary, Glyph.Document).Click += (s, e) => { new ImportForm(configPath).Show(); Close(); };
-            if (key)
-                add("usbprompt.unlock", ButtonKind.Danger, Glyph.Lock).Click += async (s, e) =>
+            if (update != null)
+            {
+                var install = add("usbprompt.update", ButtonKind.Primary, Glyph.Refresh);
+                install.Text = Strings.T("usbprompt.update", update.Version);
+                install.Click += (s, e) =>
                 {
-                    var r = await Svc.CallAsync(new Request { Cmd = Cmd.UseKey });
-                    if (IsDisposed) return;
-                    if (r.Ok) Close(); else error.Text = Svc.ErrorText(r);
+                    // Guncelleme komutu yonetici oturumu ister: once parola ile belirtec alinir.
+                    var r = PasswordPrompt.Ask(this, "update.confirm", p =>
+                    {
+                        var auth = Svc.Call(new Request { Cmd = Cmd.Auth, Password = p });
+                        return !auth.Ok ? auth : Svc.Call(new Request { Cmd = Cmd.Update, Password = p, Name = update.Path, Token = auth.Token }, 30000);
+                    });
+                    if (r == null) return;
+                    if (app != null) app.ShowUpdating(update.Version);
+                    Close();
                 };
+            }
+            if (configPath != null)
+                add("usbprompt.load", update != null ? ButtonKind.Secondary : ButtonKind.Primary, Glyph.Document).Click += (s, e) => { new ImportForm(configPath).Show(); Close(); };
+            if (key)
+            {
+                Action<string, ButtonKind, Glyph, string> choice = (textKey, kind, glyph, value) =>
+                    add(textKey, kind, glyph).Click += async (s, e) =>
+                    {
+                        var r = await Svc.CallAsync(new Request { Cmd = Cmd.UseKey, Source = value });
+                        if (IsDisposed) return;
+                        if (r.Ok) Close(); else error.Text = Svc.ErrorText(r);
+                    };
+                choice("usbprompt.pause", configPath == null && update == null ? ButtonKind.Primary : ButtonKind.Secondary, Glyph.Usb, "pause");
+                choice("usbprompt.stop", ButtonKind.Secondary, Glyph.Power, "stop");
+                choice("usbprompt.reset", ButtonKind.Ghost, Glyph.Lock, "reset");
+            }
             add("usbprompt.later", ButtonKind.Secondary, null).Click += (s, e) => Close();
             error.Location = new Point(20, y); Controls.Add(error);
             ClientSize = new Size(W + 40, y + 28);

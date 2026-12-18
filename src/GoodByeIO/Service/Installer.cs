@@ -60,10 +60,12 @@ namespace GoodByeIO.Service
             for (int i = 0; i < 40 && IsRunning(); i++) Thread.Sleep(500);
         }
 
-        public static void StartService()
+        /// <summary>0: calisiyor; aksi halde sc.exe hata kodu (ya da 2: baslatildi ama calismiyor).</summary>
+        public static int StartService()
         {
-            Sc("start " + ServiceSecurity.ServiceName);
+            int rc = Sc("start " + ServiceSecurity.ServiceName);
             for (int i = 0; i < 20 && !IsRunning(); i++) Thread.Sleep(500);
+            return IsRunning() ? 0 : rc != 0 ? rc : 2;
         }
 
         public static int Uninstall()

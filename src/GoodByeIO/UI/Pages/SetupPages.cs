@@ -71,8 +71,23 @@ namespace GoodByeIO.UI
             AddHero(Glyph.Warning, Theme.Warning);
             AddText(Strings.T("svc.down.title"), 15f, true);
             AddText(Strings.T("svc.down.text"), 10f, false, Theme.Muted, 24);
-            var btn = Add(new FlatButton { Text = Strings.T("svc.retry"), Icon = Glyph.Refresh, Height = 40 });
-            btn.Click += (s, e) => Shell.Reset(new LoadingPage());
+            var start = Add(new FlatButton { Text = Strings.T("svc.start"), Icon = Glyph.Power, Height = 42 }, 8);
+            var retry = Add(new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("svc.retry"), Icon = Glyph.Refresh, Height = 40 });
+            var status = Add(new TextLabel("", 9f, false, Theme.Danger) { Height = 60 });
+            var help = Add(new FlatButton { Kind = ButtonKind.Ghost, Text = Strings.T("trouble.title"), Icon = Glyph.Warning, Height = 36 });
+            help.Click += (s, e) => Shell.Navigate(new TroubleshootPage());
+            retry.Click += (s, e) => Shell.Reset(new LoadingPage());
+            start.Click += async (s, e) =>
+            {
+                start.Enabled = retry.Enabled = false;
+                status.ForeColor = Theme.Muted; status.Text = Strings.T("svc.starting");
+                int rc = await Task.Run(() => Installer.RunElevated("--start-service")); // yonetici onayi ister
+                if (IsDisposed) return;
+                start.Enabled = retry.Enabled = true;
+                if (rc == 0) { Shell.Reset(new LoadingPage()); return; }
+                status.ForeColor = Theme.Danger;
+                status.Text = rc == -1 ? Strings.T("svc.cancelled") : Strings.T("svc.failed", rc);
+            };
         }
     }
 

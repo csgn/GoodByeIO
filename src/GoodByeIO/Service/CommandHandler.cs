@@ -29,6 +29,9 @@ namespace GoodByeIO.Service
         public event Action RestrictionsChanged;
         public Func<IReadOnlyList<AppDto>> AppCatalog = () => new AppDto[0];
         public MasterUsb Master;
+        /// <summary>Acik oturumlara ne uygulandigi (sorun giderme).</summary>
+        public Func<IEnumerable<string>> Explain = () => new string[0];
+        int _resumeId;
         public string Version = Updater.CurrentVersion;
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
@@ -81,8 +84,18 @@ namespace GoodByeIO.Service
                 case Cmd.UseKey:
                     // Parola istenmez: takili ve dogrulanmis anahtarin kendisi yetkidir.
                     if (!_usb.KeyReady) return Response.Fail(Err.Usb);
-                    OnUsbKeyVerified();
+                    if (r.Source == "reset") { OnUsbKeyVerified(); return Response.Success(); }
+                    if (r.Source != "pause" && r.Source != "stop") return Response.Fail(Err.Unknown);
+                    bool pause = r.Source == "pause" && (_store.Current.Active || _store.Current.PausedByKey);
+                    _store.Mutate(c => { c.Active = false; c.PausedByKey = pause; });
+                    _e.Restore();
+                    Reconcile();
+                    _locks.UnlockAll();
+                    _log.Warn(pause ? "Protection paused while the USB key stays plugged in." : "Protection turned off with the USB key.");
                     return Response.Success();
+                case Cmd.Sessions:
+                    if (!IsAdmin(session)) return Response.Fail(Err.Forbidden);
+                    return new Response { Ok = true, Log = Explain().Select(l => new LogDto { Message = l }).ToArray() };
                 case Cmd.Verify:
                 {
                     var err = CheckPassword(r.Password); return err != null ? Response.Fail(err) : Response.Success();
@@ -127,7 +140,7 @@ namespace GoodByeIO.Service
                     if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     step("step.prepare");
-                    _store.Mutate(c => c.Active = false); // once pasif isaretle, sonra bloklari kaldir (izleyici yeniden uygulamasin)
+                    _store.Mutate(c => { c.Active = false; c.PausedByKey = false; }); // once pasif isaretle, sonra bloklari kaldir (izleyici yeniden uygulamasin)
                     var res = _e.Restore(step);
                     Reconcile();
                     step("step.done");
@@ -138,7 +151,7 @@ namespace GoodByeIO.Service
                 {
                     if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
-                    _store.Mutate(c => c.Active = false);
+                    _store.Mutate(c => { c.Active = false; c.PausedByKey = false; });
                     _e.Restore();
                     Reconcile();
                     _locks.UnlockAll();
@@ -150,7 +163,7 @@ namespace GoodByeIO.Service
                 {
                     if (RoleOf(session) != Role.Admin && _roles.IsConfigured) return Response.Fail(Err.Forbidden);
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
-                    _store.Mutate(c => c.Active = false);
+                    _store.Mutate(c => { c.Active = false; c.PausedByKey = false; });
                     _e.Restore();
                     Reconcile();
                     _locks.UnlockAll();
@@ -198,7 +211,7 @@ namespace GoodByeIO.Service
                     var p = ActiveProfile();
                     step("step.prepare");
                     var res = _e.Sync(p, step);
-                    _store.Mutate(c => c.Active = true);
+                    _store.Mutate(c => { c.Active = true; c.PausedByKey = false; });
                     Reconcile();
                     step("step.watch");
                     step("step.done");
@@ -318,7 +331,7 @@ namespace GoodByeIO.Service
             lock (_lock)
             {
                 _log.Warn("Valid USB unlock key detected: deactivating protection and clearing password.");
-                _store.Mutate(c => c.Active = false);
+                _store.Mutate(c => { c.Active = false; c.PausedByKey = false; });
                 _e.Restore();
                 Reconcile();
                 _g.Reset();
@@ -327,6 +340,20 @@ namespace GoodByeIO.Service
             }
             _log.Warn("Service protection relaxed: an administrator can now stop or uninstall GoodByeIO.");
             var h = UsbUnlocked; if (h != null) h();
+        }
+
+        /// <summary>Duraklatmayi baslatan anahtar cikarildi: koruma geri gelir.</summary>
+        public void OnUsbKeyRemoved()
+        {
+            lock (_lock)
+            {
+                if (!_store.Current.PausedByKey) return;
+                _store.Mutate(c => { c.Active = true; c.PausedByKey = false; });
+                _e.Sync(ActiveProfile());
+                Reconcile();
+                _resumeId++;
+                _log.Warn("USB key removed: protection is on again.");
+            }
         }
 
         StatusDto Status(int session)
@@ -347,6 +374,8 @@ namespace GoodByeIO.Service
                 Role = RoleOf(session).ToString(),
                 Monitoring = c.Active,
                 KeyOffer = _usb.KeyReady,
+                Paused = c.PausedByKey,
+                ResumeId = _resumeId,
                 KeyOfferId = _usb.KeyOfferId,
                 ViolationId = _feed != null ? _feed.Id : 0,
                 ViolationKind = _feed != null ? _feed.Kind : null,

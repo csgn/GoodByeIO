@@ -9,26 +9,36 @@ using GoodByeIO.Native;
 
 namespace GoodByeIO.Service
 {
-    /// <summary>USB kurtarma anahtarini hazirlar ve aktifken takildiginda dogrular.</summary>
+    /// <summary>
+    /// USB anahtarini hazirlar, takildiginda dogrular (karari kullanici verir), kisitli kullaniciya bellegi kapatir
+    /// ve duraklatma sirasinda cikarildigini bildirir.
+    /// </summary>
     public class UsbKeyManager : IUsbKeyService
     {
-        readonly ShieldEngine _e; readonly ConfigStore _store; readonly SessionLocks _locks; readonly PnpDeviceControl _pnp; readonly Logger _log;
+        const string GuardPath = @"SOFTWARE\GoodByeIO\KeyGuard"; // kapattigimiz aygit: servis kapansa da geri acilabilsin
+        readonly ShieldEngine _e; readonly ConfigStore _store; readonly SessionLocks _locks; readonly PnpDeviceControl _pnp; readonly Logger _log; readonly IRegistry _reg;
+        readonly object _guardLock = new object();
         volatile bool _busy;
-        DateTime _lastAttempt = DateTime.MinValue;
+        DateTime _lastAttempt = DateTime.MinValue, _absentSince = DateTime.MinValue;
         bool _wasPresent;
         bool _armed = true;
 
-        /// <summary>Yeni hazirlanan anahtar takiliyken tetiklenmesin: once cikarilip yeniden takilmali.</summary>
-        public void Disarm() { _armed = false; }
         public bool KeyReady { get; private set; }
         public int KeyOfferId { get; private set; }
+        /// <summary>Duraklatma sirasinda anahtar cikarildi.</summary>
+        public Action Removed;
+        /// <summary>O an bilgisayari kullanan kisi kisitli mi (kimse yoksa: evet).</summary>
+        public Func<bool> RestrictedUser = () => false;
 
-        public UsbKeyManager(ShieldEngine e, ConfigStore store, SessionLocks locks, PnpDeviceControl pnp, Logger log)
+        public UsbKeyManager(ShieldEngine e, ConfigStore store, SessionLocks locks, PnpDeviceControl pnp, Logger log, IRegistry reg)
         {
-            _e = e; _store = store; _locks = locks; _pnp = pnp; _log = log;
+            _e = e; _store = store; _locks = locks; _pnp = pnp; _log = log; _reg = reg;
         }
 
         public bool Busy { get { return _busy; } }
+
+        /// <summary>Yeni hazirlanan anahtar takiliyken sorulmasin: once cikarilip yeniden takilmali.</summary>
+        public void Disarm() { _armed = false; }
 
         public IReadOnlyList<DriveDto> ListDrives()
         {
@@ -76,23 +86,76 @@ namespace GoodByeIO.Service
             catch (Exception ex) { _log.Error("USB key write failed: " + ex.Message); hash = null; return false; }
         }
 
-        /// <summary>Izleyiciden her turda cagrilir: anahtar USB takili mi diye bakar.</summary>
-        public void Tick()
+        // ---------------- bellegi kapatma / acma ----------------
+
+        void Close(string deviceId)
         {
-            var cfg = _store.Current;
-            if (_busy) return;
-            if (cfg.UsbKeyDevice == null || cfg.UsbKeyHash == null || !(cfg.Active || _locks.Any)) { KeyReady = false; return; }
-            bool present = _pnp.IsPresent(cfg.UsbKeyDevice);
-            if (!present) { _wasPresent = false; _armed = true; KeyReady = false; return; }
-            if (!_armed || KeyReady) return;
-            if (_wasPresent && (DateTime.UtcNow - _lastAttempt).TotalSeconds < 60) return;
-            _wasPresent = true; _lastAttempt = DateTime.UtcNow; _busy = true;
-            new Thread(() => { try { TryUnlock(cfg); } finally { _busy = false; } }) { IsBackground = true }.Start();
+            lock (_guardLock)
+            {
+                if (_reg.GetString(GuardPath, "Device") != null) return;
+                _reg.SetString(GuardPath, "Device", deviceId); // once kaydet
+                if (_pnp.Disable(deviceId)) _log.Info("Key drive closed for the restricted user.");
+                else { _reg.Delete(GuardPath, "Device"); _log.Warn("Key drive could not be closed."); }
+            }
         }
 
-        void TryUnlock(Config cfg)
+        /// <summary>Kapattigimiz bellegi geri acar (yonetici geldi, koruma kalkti, servis duruyor).</summary>
+        public void Open()
+        {
+            lock (_guardLock)
+            {
+                var id = _reg.GetString(GuardPath, "Device");
+                if (id == null) return;
+                // Takili degilse kayit kalir: yeniden takildiginda acilir.
+                if (_pnp.IsPresent(id) && _pnp.Enable(id)) { _reg.Delete(GuardPath, "Device"); _log.Info("Key drive opened again."); }
+            }
+        }
+
+        // ---------------- izleme ----------------
+
+        /// <summary>Izleyiciden her turda cagrilir.</summary>
+        public void Tick()
+        {
+            if (_busy) return;
+            var cfg = _store.Current;
+            if (cfg.UsbKeyDevice == null || cfg.UsbKeyHash == null) { KeyReady = false; Open(); return; }
+
+            bool present = _pnp.IsPresent(cfg.UsbKeyDevice);
+            if (!present)
+            {
+                _wasPresent = false; _armed = true; KeyReady = false;
+                if (!cfg.PausedByKey) { _absentSince = DateTime.MinValue; return; }
+                // Kisa sureli kayboluslara (aygitin yeniden baslamasi) karsi birkac saniye beklenir.
+                if (_absentSince == DateTime.MinValue) { _absentSince = DateTime.UtcNow; return; }
+                if ((DateTime.UtcNow - _absentSince).TotalSeconds < 4) return;
+                _absentSince = DateTime.MinValue;
+                var removed = Removed; if (removed != null) removed();
+                return;
+            }
+            _absentSince = DateTime.MinValue;
+
+            bool guarded = cfg.Active || _locks.Any;
+            bool ask = guarded && _armed && !KeyReady && !(_wasPresent && (DateTime.UtcNow - _lastAttempt).TotalSeconds < 60);
+            if (ask)
+            {
+                _wasPresent = true; _lastAttempt = DateTime.UtcNow; _busy = true;
+                new Thread(() => { try { Verify(cfg); } finally { _busy = false; } }) { IsBackground = true }.Start();
+                return;
+            }
+            if (!guarded && !cfg.PausedByKey) KeyReady = false;
+            Guard(cfg);
+        }
+
+        void Guard(Config cfg)
+        {
+            if (KeyPolicy.ShouldClose(RestrictedUser(), cfg.Active, cfg.PausedByKey, _locks.Any)) Close(cfg.UsbKeyDevice);
+            else Open();
+        }
+
+        void Verify(Config cfg)
         {
             _log.Info("USB unlock key device detected; verifying.");
+            Open(); // onceki takista kapatilmis olabilir
             bool lifted = _e.IsCategoryApplied(Category.UsbStorage);
             bool ok = false;
             try
@@ -119,7 +182,8 @@ namespace GoodByeIO.Service
             }
             finally
             {
-                // Kullanici karar verene kadar hicbir sey degismez: USB engeli geri konur.
+                // Kullanici karar verene kadar hicbir sey degismez: USB engeli geri konur, bellek kisitliya kapatilir.
+                Guard(_store.Current);
                 if (lifted && _store.Current.Active) _e.Apply(new[] { Category.UsbStorage });
                 if (ok) { KeyOfferId++; KeyReady = true; _log.Info("USB unlock key verified; waiting for the user's choice."); }
                 else _log.Warn("USB unlock key invalid or unreadable.");

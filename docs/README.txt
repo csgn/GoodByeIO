@@ -1,5 +1,25 @@
-GoodByeIO 4.4.0
+GoodByeIO 4.7.0
 ===============
+
+v4.7
+  - Anahtar/Master USB takılınca: "takılı kaldığı sürece durdur" (çıkarınca koruma geri gelir ve uyarır),
+    "korumayı tamamen durdur", "parolayı sıfırla" ya da "yoksay".
+  - Koruma açıkken ya da duraklatılmışken kısıtlı kullanıcı anahtar belleğini okuyamaz ve yazamaz.
+  - Sorun giderme ekranı her açık oturuma ne uygulandığını gösterir.
+
+v4.6
+  - Master USB'deki .goodbyeio klasörüne daha yeni bir güncelleme zip'i koyarsanız, yönetici oturumunda
+    güncellemek isteyip istemediğiniz sorulur (parola gerekir).
+
+v4.5.1
+  - Master USB'yi oluştururken artık "Master USB takıldı" sorusu çıkmaz.
+
+v4.5
+  - Sorun giderme: Ayarlar > Sorun giderme (servis kapalıyken de açılır). Servisi, korumayı, sürümü,
+    hesabın rolünü ve son hataları denetler, servisi başlatır, rapor kopyalar.
+
+v4.4.1
+  - Servis çalışmıyorsa pencereden "Servisi başlat" ile (yönetici onayıyla) başlatılabilir.
 
 v4.4
   - "Anahtar oluştur" ayrı bir işlem değil: Master USB oluşturunca anahtar da oluşur (Ayarlar > Master USB).

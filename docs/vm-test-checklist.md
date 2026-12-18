@@ -124,3 +124,17 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 - [ ] Sihirbazda üç seçenek de çalışır; tek ayarlı bellek yüklenince tüm hesaplar o ayarı alır.
 - [ ] 4.3.1 kuruluyken 4.4.0 zip ile güncelle, mesaj kutusunu bir süre açık bırak: kapattıktan sonra tepsi simgesi geri gelir.
 - [ ] Koruma açıkken anahtar takılınca soru çıkar (masaüstü ve giriş ekranı); "Hiçbir şey yapma" hiçbir şeyi değiştirmez.
+
+## v4.5
+
+- [ ] Servis durdurulmuşken Sorun giderme açılır, "Servisi başlat" çalışır, rapor panoya kopyalanır.
+
+## v4.6
+
+- [ ] Bellekteki .goodbyeio klasörüne daha yeni zip koyup takınca güncelleme sorulur ve kurulur; aynı sürüm sorulmaz.
+
+## v4.7
+
+- [ ] "Takılı kaldığı sürece durdur": engeller kalkar; bellek çıkınca birkaç saniyede koruma geri gelir ve uyarı çıkar.
+- [ ] Kısıtlı hesapta anahtar belleği Gezgin'de açılmaz; yöneticiye geçince yeniden açılır. Kaldırmadan sonra da açılır.
+- [ ] İki oturum açıkken (hızlı kullanıcı değiştirme) Sorun giderme her ikisini doğru rolle listeler.

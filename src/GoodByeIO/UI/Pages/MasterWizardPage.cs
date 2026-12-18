@@ -138,6 +138,7 @@ namespace GoodByeIO.UI
         void Create()
         {
             var source = Source;
+            if (Shell.App != null) Shell.App.MasterUsbCreating(_drive);
             var r = PasswordPrompt.Ask(Shell, "usb.master.password", pw => Svc.Call(new Request { Cmd = Cmd.CreateMaster, Drive = _drive, Password = pw, Source = source }, 30000));
             if (r == null) return;
             _create.Visible = false;

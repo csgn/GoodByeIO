@@ -122,6 +122,8 @@ namespace GoodByeIO.UI
             Section("settings.diag");
             Row(new SettingRow(Glyph.Document, Strings.T("settings.diag"), Strings.T("settings.diag.sub"), null, RowW, () => Shell.Navigate(new DiagnosticsPage())));
 
+            Row(new SettingRow(Glyph.Warning, Strings.T("trouble.title"), Strings.T("trouble.sub"), null, RowW, () => Shell.Navigate(new TroubleshootPage())));
+
             Section("settings.about");
             Row(new SettingRow(Glyph.Info, "GoodByeIO", Strings.T("settings.version", _st.Version ?? Updater.CurrentVersion), null, RowW, () => Shell.Navigate(new AboutPage(_st.Version))));
             Row(new SettingRow(Glyph.Delete, Strings.T("settings.uninstall"), null, null, RowW, Uninstall, Theme.Danger));

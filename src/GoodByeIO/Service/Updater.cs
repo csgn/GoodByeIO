@@ -68,6 +68,34 @@ namespace GoodByeIO.Service
             finally { try { Directory.Delete(Path.GetDirectoryName(exe), true); } catch { } }
         }
 
+        public class Package { public string Path, Version; }
+
+        // Ayni dosyayi her taramada yeniden acmamak icin (yol + boyut + tarih).
+        static readonly System.Collections.Generic.Dictionary<string, string> Versions = new System.Collections.Generic.Dictionary<string, string>();
+
+        /// <summary>Klasordeki zip'lerden, verilen surumden daha yeni olan en yuksek surumlu paket (yoksa null).</summary>
+        public static Package FindNewer(string folder, string current)
+        {
+            Package best = null;
+            try
+            {
+                if (!Directory.Exists(folder)) return null;
+                foreach (var zip in Directory.GetFiles(folder, "*.zip"))
+                {
+                    var info = new FileInfo(zip);
+                    if (info.Length > 100L * 1024 * 1024) continue;
+                    var key = zip + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks;
+                    string version;
+                    lock (Versions)
+                        if (!Versions.TryGetValue(key, out version)) { if (!ValidateZip(zip, out version)) version = null; Versions[key] = version; }
+                    if (version != null && Compare(version, current) > 0 && (best == null || Compare(version, best.Version) > 0))
+                        best = new Package { Path = zip, Version = version };
+                }
+            }
+            catch (Exception) { } // bellek cikarilmis olabilir
+            return best;
+        }
+
         /// <summary>Yeni dosyalari yerine koyar; eskiler ".old" olur. Calisan exe silinemez ama adi degistirilebilir.</summary>
         public static void Swap(string srcDir, string installDir)
         {

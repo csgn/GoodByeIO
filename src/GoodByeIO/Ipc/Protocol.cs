@@ -14,7 +14,7 @@ namespace GoodByeIO.Ipc
             PrepareKey = "preparekey", RemoveKey = "removekey", Uninstall = "uninstall",
             Users = "users", CreateUser = "createuser", DeleteUser = "deleteuser", SetRole = "setrole",
             StopService = "stopservice", Update = "update", GetProfile = "getprofile", Apps = "apps",
-            CreateMaster = "createmaster", RemoveMaster = "removemaster", UseKey = "usekey", InspectConfig = "inspectconfig", ImportConfig = "importconfig";
+            CreateMaster = "createmaster", RemoveMaster = "removemaster", UseKey = "usekey", Sessions = "sessions", InspectConfig = "inspectconfig", ImportConfig = "importconfig";
     }
 
     public static class Err
@@ -45,6 +45,8 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Role;
         [DataMember] public bool Monitoring;
         [DataMember] public bool KeyOffer;
+        [DataMember] public bool Paused;   // anahtar takili oldugu icin durduruldu
+        [DataMember] public int ResumeId;  // anahtar cikarilip koruma geri geldikce artar
         [DataMember] public int KeyOfferId;
         [DataMember] public int ViolationId;
         [DataMember] public string ViolationKind;

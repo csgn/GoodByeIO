@@ -49,6 +49,34 @@ namespace GoodByeIO.Service
         public Func<int, string> SessionSid = s => Win32.SessionUserSid((uint)s);
         public Func<IEnumerable<Process>> Processes = Process.GetProcesses;
 
+        // Tani: engel is parcacigi calisiyor mu, ne kapatti.
+        DateTime _lastRun = DateTime.MinValue;
+        int _closed;
+        string _lastClosed;
+
+        public IEnumerable<string> Explain()
+        {
+            var res = new List<string>
+            {
+                "Protection: " + (_store.Current.Active ? "ON" : _store.Current.PausedByKey ? "PAUSED (USB key)" : "OFF"),
+                "Program guard last ran: " + (_lastRun == DateTime.MinValue ? "never" : _lastRun.ToString("HH:mm:ss")) + "; programs closed: " + _closed
+                    + (_lastClosed == null ? "" : " (last: " + _lastClosed + ")")
+            };
+            var sessions = new SortedSet<int>();
+            foreach (var p in Processes()) using (p) { try { if (p.SessionId != 0) sessions.Add(p.SessionId); } catch { } }
+            foreach (var session in sessions)
+            {
+                var sid = SessionSid(session);
+                if (sid == null) { res.Add("Session " + session + ": no signed-in user"); continue; }
+                var name = (ProfileDir(sid) ?? sid).Split('\\').Last();
+                if (!IsRestricted(sid)) { res.Add("Session " + session + " (" + name + "): administrator, nothing is blocked"); continue; }
+                var p = Expanded(sid);
+                res.Add("Session " + session + " (" + name + "): restricted; command line " + (p.AllowShell ? "ALLOWED" : "blocked")
+                    + "; programs " + (p.Apps.Count == 0 ? "all" : p.Apps.Count + " allowed") + "; folders " + (p.Folders.Count == 0 ? "all" : p.Folders.Count + " allowed"));
+            }
+            return res;
+        }
+
         public void Start() { new Thread(Run) { IsBackground = true, Name = "app-guard" }.Start(); }
         public void Stop() { _stop.Set(); }
 
@@ -101,6 +129,7 @@ namespace GoodByeIO.Service
 
         public void GuardProcesses()
         {
+            _lastRun = DateTime.Now;
             var bySession = new Dictionary<int, Profile>();
             ICollection<string> catalog = null;
             foreach (var proc in Processes())
@@ -114,9 +143,10 @@ namespace GoodByeIO.Service
                         if (!bySession.TryGetValue(session, out p)) bySession[session] = p = SessionProfile(session);
                         if (p == null) continue;
                         var path = Win32.ProcessPath(proc.Id);
-                        if (catalog == null) catalog = _catalog.Paths();
-                        if (!AppGuard.ShouldKill(path, p, catalog, _env)) continue;
+                        if (p.Apps.Count > 0 && catalog == null) catalog = _catalog.Paths();
+                        if (!AppGuard.ShouldKill(path, p, catalog ?? new string[0], _env)) continue;
                         proc.Kill();
+                        _closed++; _lastClosed = path;
                         DateTime last;
                         if (!_logged.TryGetValue(path, out last) || (DateTime.UtcNow - last).TotalSeconds > 30)
                         {

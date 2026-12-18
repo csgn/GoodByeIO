@@ -14,6 +14,8 @@ namespace GoodByeIO.Core
         public bool Tamper = true;
         public string UsbKeyDevice;
         public string UsbKeyHash;
+        /// <summary>Koruma anahtar takili oldugu surece durduruldu; cikarilinca geri acilir.</summary>
+        public bool PausedByKey;
 
         /// <summary>Kilit yalnizca koruma aktifken gelir. "Windows ile baslat" sadece tepsiyi otomatik acar.</summary>
         public bool LockRequired { get { return Active; } }
@@ -34,6 +36,7 @@ namespace GoodByeIO.Core
             }
             var sw = r.GetDword(KeyPath, "StartWithWindows"); if (sw.HasValue) c.StartWithWindows = sw == 1;
             var tp = r.GetDword(KeyPath, "Tamper"); if (tp.HasValue) c.Tamper = tp == 1;
+            c.PausedByKey = r.GetDword(KeyPath, "PausedByKey") == 1;
             c.UsbKeyDevice = r.GetString(KeyPath, "UsbKeyDevice");
             c.UsbKeyHash = r.GetString(KeyPath, "UsbKeyHash");
             if (string.IsNullOrEmpty(c.UsbKeyDevice)) c.UsbKeyDevice = null;
@@ -48,6 +51,7 @@ namespace GoodByeIO.Core
             r.SetString(KeyPath, "Devices", string.Join("|", Profile.Devices));
             r.SetDword(KeyPath, "StartWithWindows", StartWithWindows ? 1 : 0);
             r.SetDword(KeyPath, "Tamper", Tamper ? 1 : 0);
+            r.SetDword(KeyPath, "PausedByKey", PausedByKey ? 1 : 0);
             r.SetString(KeyPath, "UsbKeyDevice", UsbKeyDevice ?? "");
             r.SetString(KeyPath, "UsbKeyHash", UsbKeyHash ?? "");
         }
@@ -55,7 +59,7 @@ namespace GoodByeIO.Core
         public bool SameAs(Config o)
         {
             return o != null && Active == o.Active && Profile.SameAs(o.Profile) && StartWithWindows == o.StartWithWindows
-                && Tamper == o.Tamper
+                && Tamper == o.Tamper && PausedByKey == o.PausedByKey
                 && (UsbKeyDevice ?? "") == (o.UsbKeyDevice ?? "") && (UsbKeyHash ?? "") == (o.UsbKeyHash ?? "");
         }
 

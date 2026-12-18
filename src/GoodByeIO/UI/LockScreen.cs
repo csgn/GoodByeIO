@@ -179,19 +179,27 @@ namespace GoodByeIO.UI
             if (!offered || id == _ignoredOffer) { if (_keyBar != null) _keyBar.Visible = false; return; }
             if (_keyBar == null)
             {
-                const int w = 640;
-                _keyBar = new Panel { Bounds = new Rectangle((Width - w) / 2, 16, w, 96), BackColor = Color.FromArgb(30, 58, 138) };
-                var text = new Label { Text = Strings.T("usbprompt.lock"), ForeColor = Color.White, Font = Theme.Ui(10.5f, true), TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(10, 6, w - 20, 40), BackColor = Color.Transparent };
-                var yes = new FlatButton { Kind = ButtonKind.Danger, Text = Strings.T("usbprompt.unlock"), Bounds = new Rectangle(20, 50, 420, 36) };
-                var no = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("usbprompt.later"), Bounds = new Rectangle(452, 50, 168, 36) };
-                yes.Click += async (s, e) =>
+                const int w = 720;
+                _keyBar = new Panel { Bounds = new Rectangle((Width - w) / 2, 16, w, 140), BackColor = Color.FromArgb(30, 58, 138) };
+                var text = new Label { Text = Strings.T("usbprompt.lock"), ForeColor = Color.White, Font = Theme.Ui(10.5f, true), TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(10, 6, w - 20, 34), BackColor = Color.Transparent };
+                _keyBar.Controls.Add(text);
+                Action<string, string, Rectangle> choice = (textKey, value, bounds) =>
                 {
-                    var r = await Svc.CallAsync(new Request { Cmd = Cmd.UseKey });
-                    if (AllowClose) return;
-                    if (r.Ok) _owner.Close(); else _err.Text = Svc.ErrorText(r);
+                    var b = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T(textKey), Bounds = bounds };
+                    b.Click += async (s, e) =>
+                    {
+                        var r = await Svc.CallAsync(new Request { Cmd = Cmd.UseKey, Source = value });
+                        if (AllowClose) return;
+                        if (r.Ok) _owner.Close(); else _err.Text = Svc.ErrorText(r);
+                    };
+                    _keyBar.Controls.Add(b);
                 };
+                choice("usbprompt.pause", "pause", new Rectangle(20, 46, 336, 38));
+                choice("usbprompt.stop", "stop", new Rectangle(364, 46, 336, 38));
+                choice("usbprompt.reset", "reset", new Rectangle(20, 92, 336, 34));
+                var no = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("usbprompt.later"), Bounds = new Rectangle(364, 92, 336, 34) };
                 no.Click += (s, e) => { _ignoredOffer = (int)_keyBar.Tag; _keyBar.Visible = false; };
-                _keyBar.Controls.AddRange(new Control[] { text, yes, no });
+                _keyBar.Controls.Add(no);
                 Controls.Add(_keyBar);
                 System.Media.SystemSounds.Exclamation.Play();
             }

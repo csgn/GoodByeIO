@@ -251,14 +251,14 @@ public class CommandHandlerTests
         var t = Token(); roles.SetRole(Sid(1), Role.Admin); roles.SetRole(Sid(9), Role.Viewer);
         Call(new Request { Cmd = Cmd.Activate, Token = t });
         Assert.False(Call(new Request { Cmd = Cmd.Status }).Status.KeyOffer);
-        Assert.Equal(Err.Usb, Call(new Request { Cmd = Cmd.UseKey }, 2).Error);
+        Assert.Equal(Err.Usb, Call(new Request { Cmd = Cmd.UseKey, Source = "reset" }, 2).Error);
 
         usb.KeyReady = true; usb.KeyOfferId = 3;
         var st = Call(new Request { Cmd = Cmd.Status }, 2).Status;
         Assert.True(st.KeyOffer); Assert.Equal(3, st.KeyOfferId);
         Assert.True(store.Current.Active); Assert.True(gate.IsSet);
 
-        Assert.True(Call(new Request { Cmd = Cmd.UseKey }, 2).Ok); // parola gerekmez: anahtarin kendisi yetki
+        Assert.True(Call(new Request { Cmd = Cmd.UseKey, Source = "reset" }, 2).Ok); // parola gerekmez: anahtarin kendisi yetki
         Assert.False(store.Current.Active); Assert.False(gate.IsSet);
     }
 
