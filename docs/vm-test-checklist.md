@@ -65,3 +65,8 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 39. Admin tepsi > Çıkış → "servis durdurulacak" uyarısı + parola → servis durur, tepsi kapanır.
 40. Ayarlar > Yazılım güncelleme → yeni 3.0.0 zip seç → parola → servis yeniden başlar, sürüm artar. (Başarısızsa Güvenli Mod yedeği.)
 41. Hakkında: sürüm 3.0.0, lisans (TR/EN), "açık kaynak bileşen yok", Sergen Çepoğlu / e-posta.
+
+## v3.1 — ekran görüntüsü + bildirim
+42. Ekran görüntüsü grubunu aç → PrtSc ve Win+Shift+S çalışmaz, Ekran Alıntısı Aracı açılmaz. Kapat → geri gelir.
+43. Koruma aktif olunca bir kez "izleme ve kayıt modunda" bildirimi çıkar.
+44. Regedit ile engelli bir ayarı değiştir veya engelli ağ/kamera aygıtı tak → "engellendi ve kaydedildi" bildirimi (dakikada en çok bir).

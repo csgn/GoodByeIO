@@ -1,4 +1,4 @@
-GoodByeIO 3.0.0
+GoodByeIO 3.1.0
 ===============
 
 EN — Blocks data ports (USB storage, CD/DVD, phones/cameras, printers) so data cannot be copied off
@@ -70,3 +70,20 @@ v3 — Kullanıcılar/roller, daha fazla aygıt grubu, güncelleyici
   - Ayarlar > Yazılım güncelleme: yeni .zip seçip güncelleyin. Başarısız olursa Güvenli
     Mod'da C:\Program Files\GoodByeIO içindeki GoodByeIO.exe'yi değiştirin.
   - Hakkında: sürüm, lisans, geliştirici (Sergen Çepoğlu).
+
+v3.1 — Screenshot block + monitoring notifications
+  - New "Screenshots" group: blocks Print Screen / Win+Shift+S and disables the Snipping
+    Tool while active. Best effort — screen-sharing apps, a phone camera or a VM host can
+    still capture; the key block works only while the tray runs in that session.
+  - Background monitoring shows a desktop notification when protection turns on
+    ("monitoring and logging mode") and when a blocked action is detected (at most once a
+    minute). Driver-level blocks (USB storage/CD) do not raise an event.
+
+v3.1 — Ekran görüntüsü engeli + izleme bildirimleri
+  - Yeni "Ekran görüntüsü" grubu: aktifken Print Screen / Win+Shift+S engellenir ve Ekran
+    Alıntısı Aracı kapatılır. En iyi çaba — ekran paylaşımı uygulamaları, telefon kamerası
+    veya sanal makine ana makinesi yine yakalayabilir; tuş engeli yalnızca tepsi o oturumda
+    çalışırken iş görür.
+  - Arka plan izleme: koruma açılınca ("izleme ve kayıt modunda") ve engellenen bir işlem
+    algılanınca (dakikada en çok bir) masaüstü bildirimi çıkar. Sürücü seviyesi engeller
+    (USB bellek/CD) olay üretmez.

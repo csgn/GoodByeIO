@@ -25,7 +25,7 @@ namespace GoodByeIO.Service
         public event Action UsbUnlocked;
         public event Action StopRequested;
         public event Action<string> UpdateRequested;
-        public string Version = "3.0.0";
+        public string Version = "3.1.0";
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
             SessionLocks locks, IUsbKeyService usb, RoleStore roles, Func<int, string> sessionSid, IUserManager users, ViolationFeed feed, Func<DateTime> clock)
