@@ -54,8 +54,7 @@ namespace GoodByeIO.Service
                     var src = Path.Combine(srcDir, name);
                     if (File.Exists(src)) File.Copy(src, Path.Combine(installDir, name), true);
                 }
-                Installer.StartService();
-                try { Process.Start(Path.Combine(installDir, ExeName)); } catch { }
+                Installer.StartService(); // yeniden baslayan servis tepsiyi kullanici oturumunda acar
                 return 0;
             }
             catch { return 1; }
