@@ -41,6 +41,22 @@ namespace GoodByeIO.UI
             _poll.Start();
             Poll();
             if (openNow) Open();
+            AnnounceUpdate();
+        }
+
+        void AnnounceUpdate()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\GoodByeIO"))
+                {
+                    var last = k.GetValue("LastVersion") as string;
+                    var now = Updater.CurrentVersion;
+                    if (last != null && last != now) _icon.ShowBalloonTip(5000, Strings.T("app.name"), Strings.T("notify.updated", now), ToolTipIcon.Info);
+                    k.SetValue("LastVersion", now);
+                }
+            }
+            catch { }
         }
 
         void BuildMenu()

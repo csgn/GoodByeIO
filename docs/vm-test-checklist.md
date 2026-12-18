@@ -88,3 +88,10 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 - [ ] USB bellek (mümkünse UASP) listede görünür; anahtar oluşturunca takılıyken koruma kapanmaz, çıkarıp takınca kapanır.
 - [ ] Master USB oluştur, ikinci VM'de `kur.bat`: kurulur, eksik hesap parolası sorulur, ayarlar yüklenir.
 - [ ] Kurulu VM'de belleği tak (koruma kapalı): yükleme bildirimi gelir, mevcut parolayı ister.
+
+## v4.1
+
+- [ ] 4.0.0 kurulu VM'de 4.1.0 zip'i ile güncelle (başka bir hesapta oturum ve tepsi açıkken): servis yeni sürümle açılır, ayarlar durur, bildirim gelir.
+- [ ] Zip olmayan / başka bir programın zip'i reddedilir.
+- [ ] Bozuk exe içeren zip ile eski sürüm geri gelir (log'da "Restoring").
+- [ ] Bilgi ekranı ve giriş ekranı farklı çözünürlüklerde (1366x768, %150 ölçek) düzgün görünür.

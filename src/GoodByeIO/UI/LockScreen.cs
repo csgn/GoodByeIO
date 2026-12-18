@@ -141,20 +141,26 @@ namespace GoodByeIO.UI
         async void ShowInfo(int x, int y, int w, Label hint)
         {
             _unlockPanel.Visible = false; hint.Visible = false;
-            var body = new TextBox { Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, ScrollBars = ScrollBars.Vertical, TabStop = false,
-                Font = Theme.Ui(10.5f), BackColor = Color.FromArgb(30, 41, 59), ForeColor = Color.White,
-                Bounds = new Rectangle(x, y + 180, w, Math.Max(160, Height - (y + 180) - 150)) };
-            var go = new FlatButton { Text = Strings.T("info.continue"), Bounds = new Rectangle(x, body.Bottom + 12, w, 42) };
+            const int cardW = 440;
+            // Bilgi karti kendi basligini tasir; logo ve baslik gizlenir, kart dikeyde ortalanir.
+            foreach (Control c in Controls) if (c.Top < y + 180 && c != _unlockPanel) c.Visible = false;
+            int cardH = Math.Max(220, Math.Min(640, Height - 200));
+            int cardTop = Math.Max(24, (Height - 90 - cardH - 58) / 2);
+            var card = new Panel { Bounds = new Rectangle((Width - cardW) / 2, cardTop, cardW, cardH), BackColor = Theme.Background };
+            using (var path = Theme.Rounded(new RectangleF(0, 0, cardW, cardH), 16)) card.Region = new Region(path);
+            var view = new InfoView(w) { Bounds = new Rectangle((cardW - w) / 2 - 2, 20, cardW - (cardW - w) / 2 + 2, cardH - 36) };
+            card.Controls.Add(view);
+            var go = new FlatButton { Text = Strings.T("info.continue"), Bounds = new Rectangle(x, card.Bottom + 14, w, 44) };
             go.Click += async (s, e) =>
             {
                 var r = await Svc.CallAsync(new Request { Cmd = Cmd.Unlock });
                 if (AllowClose) return;
                 if (r.Ok) _owner.Close(); else _err.Text = Svc.ErrorText(r);
             };
-            Controls.Add(body); Controls.Add(go);
-            _err.Top = go.Bottom + 6;
+            Controls.Add(card); Controls.Add(go);
+            _err.Top = go.Bottom + 2;
             var st = await Svc.CallAsync(new Request { Cmd = Cmd.Status });
-            if (!AllowClose && st.Ok) { body.Text = InfoText.Build(st.Status.Profile); body.SelectionLength = 0; }
+            if (!AllowClose && st.Ok) view.Show(st.Status.Profile, true);
         }
 
         void Power(string flag)

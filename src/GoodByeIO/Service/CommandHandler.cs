@@ -29,7 +29,7 @@ namespace GoodByeIO.Service
         public event Action RestrictionsChanged;
         public Func<IReadOnlyList<AppDto>> AppCatalog = () => new AppDto[0];
         public MasterUsb Master;
-        public string Version = "4.0.0";
+        public string Version = Updater.CurrentVersion;
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
             SessionLocks locks, IUsbKeyService usb, RoleStore roles, Func<int, string> sessionSid, IUserManager users, ViolationFeed feed, ProfileStore profiles, Func<string> activeSid, Func<DateTime> clock)

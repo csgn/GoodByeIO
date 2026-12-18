@@ -1,5 +1,13 @@
-GoodByeIO 4.0.0
+GoodByeIO 4.1.0
 ===============
+
+v4.1
+  - Güncelleme (internetsiz): Ayarlar > Yazılım güncelleme > yeni sürümün .zip dosyasını seçin
+    veya sayfaya sürükleyin, "Güncelle"ye basıp parolanızı girin. Ayarlar korunur; yeni sürüm
+    açılmazsa eskisi geri yüklenir. Sonuç C:\ProgramData\GoodByeIO\goodbyeio.log dosyasına yazılır.
+  - Update (offline): Settings > Software update > pick or drop the new .zip and press "Update".
+    Settings are kept; if the new version does not start, the previous one is restored.
+  - Yenilenen bilgi ekranı / redesigned information screen.
 
 v4.0 — TR
   - Yönetici hesapları tüm kısıtlamalardan muaftır. Diğer hesaplar "Kısıtlı" sayılır.

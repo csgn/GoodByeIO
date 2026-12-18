@@ -44,27 +44,10 @@ namespace GoodByeIO.UI
         {
             if (!path.StartsWith(PathTokens.Token, StringComparison.OrdinalIgnoreCase)) return path;
             var rest = path.Substring(PathTokens.Token.Length).TrimStart('\\');
-            return rest.Length == 0 ? Strings.T("folder.home") : rest;
+            if (rest.Length == 0) return Strings.T("folder.home");
+            var key = "folder." + rest; var name = Strings.T(key);
+            return name == key ? rest : name; // bilinen klasorler yerellestirilir
         }
 
-        static string List(IEnumerable<string> items, string empty)
-        {
-            var l = items.ToList();
-            return l.Count == 0 ? "  " + empty : string.Join(Environment.NewLine, l.Select(x => "  •  " + x));
-        }
-
-        public static string Build(ProfileDto p)
-        {
-            p = p ?? new ProfileDto();
-            var parts = new List<string>
-            {
-                Strings.T("info.apps") + Environment.NewLine + List((p.Apps ?? new string[0]).Select(AppName), Strings.T("info.all")),
-                Strings.T("info.folders") + Environment.NewLine + List((p.Folders ?? new string[0]).Select(FolderName), Strings.T("info.all")),
-                Strings.T("info.blocked") + Environment.NewLine + List((p.Categories ?? new string[0]).Select(c => Strings.T("cat." + c)), Strings.T("info.none"))
-            };
-            if (p.Drives != null && p.Drives.Length > 0) parts.Add(Strings.T("info.drives") + Environment.NewLine + List(p.Drives.Select(d => d + ":"), ""));
-            if (!p.AllowShell) parts.Add(Strings.T("info.shell"));
-            return string.Join(Environment.NewLine + Environment.NewLine, parts);
-        }
     }
 }
