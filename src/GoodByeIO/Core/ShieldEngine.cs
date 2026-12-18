@@ -9,6 +9,7 @@ namespace GoodByeIO.Core
     {
         public const string BackupPath = @"SOFTWARE\GoodByeIO\Backup";
         public const string DevicesPath = @"SOFTWARE\GoodByeIO\Devices";
+        public const string ClassDevicesPath = @"SOFTWARE\GoodByeIO\ClassDevices";
 
         readonly IRegistry _reg;
         readonly IServices _svc;
@@ -35,7 +36,11 @@ namespace GoodByeIO.Core
 
         public bool IsCategoryApplied(Category c)
         {
-            return Rules.For(c).Any(r => _reg.GetDword(BackupPath, Key(r)) != null || _reg.GetDword(BackupPath, Key(r) + "|absent") != null);
+            if (Rules.For(c).Any(r => _reg.GetDword(BackupPath, Key(r)) != null || _reg.GetDword(BackupPath, Key(r) + "|absent") != null)) return true;
+            if (Rules.ClassBlock(c))
+                foreach (var id in _reg.ValueNames(ClassDevicesPath))
+                    if (string.Equals(_reg.GetString(ClassDevicesPath, id), c.ToString(), StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         public ApplyResult Apply(IEnumerable<Category> cats, Action<string> progress = null)
@@ -48,6 +53,7 @@ namespace GoodByeIO.Core
                     Step(progress, "apply." + cat);
                     foreach (var rule in Rules.For(cat)) ApplyRule(rule, res);
                     foreach (var s in Rules.Services.Where(x => x.Category == cat && x.StopOnBlock)) StopService(s, res);
+                    if (Rules.ClassBlock(cat)) ApplyClassBlock(cat, res);
                 }
                 return res;
             }
@@ -116,6 +122,7 @@ namespace GoodByeIO.Core
                     Step(progress, "restore." + cat);
                     foreach (var rule in Rules.For(cat)) RestoreRule(rule, res);
                     foreach (var s in Rules.Services.Where(x => x.Category == cat)) StartService(s, res);
+                    if (Rules.ClassBlock(cat)) RestoreClassBlock(cat, res);
                 }
                 return res;
             }
@@ -236,6 +243,13 @@ namespace GoodByeIO.Core
                         if (BlockDevice(d.InstanceId)) fixes++;
                     }
                 }
+                var classCats = p.Categories.Where(Rules.ClassBlock).ToList();
+                if (classCats.Count > 0 && _dev.IsSupported)
+                    foreach (var d in SafeList().Where(x => x.Category != null && !x.IsHid && !x.Disabled && classCats.Contains(x.Category.Value)))
+                    {
+                        _log.Warn("Class device appeared, disabling (" + d.Category + "): " + d.Name);
+                        try { if (_dev.Disable(d.InstanceId)) { _reg.SetString(ClassDevicesPath, d.InstanceId, d.Category.Value.ToString()); fixes++; } } catch (Exception ex) { _log.Error("Class enforce failed: " + ex.Message); }
+                    }
                 return fixes;
             }
         }
@@ -243,6 +257,34 @@ namespace GoodByeIO.Core
         IReadOnlyList<DeviceInfo> SafeList()
         {
             try { return _dev.List(); } catch (Exception ex) { _log.Error("Device list failed: " + ex.Message); return new DeviceInfo[0]; }
+        }
+
+        void ApplyClassBlock(Category cat, ApplyResult res)
+        {
+            if (!_dev.IsSupported) { _log.Warn("Class blocking not supported (pnputil): " + cat); return; }
+            foreach (var d in SafeList().Where(x => x.Category == cat && !x.IsHid && !x.Disabled))
+            {
+                try
+                {
+                    if (_dev.Disable(d.InstanceId)) { _reg.SetString(ClassDevicesPath, d.InstanceId, cat.ToString()); _log.Info("Class device blocked (" + cat + "): " + d.Name); }
+                    else res.Failed++;
+                }
+                catch (Exception ex) { res.Failed++; _log.Error("Class device disable failed (" + d.InstanceId + "): " + ex.Message); }
+            }
+        }
+
+        void RestoreClassBlock(Category cat, ApplyResult res)
+        {
+            foreach (var id in _reg.ValueNames(ClassDevicesPath).ToList())
+            {
+                if (!string.Equals(_reg.GetString(ClassDevicesPath, id), cat.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    if (!_dev.Enable(id)) _log.Warn("Class device not re-enabled or absent: " + id); else _log.Info("Class device re-enabled: " + id);
+                    _reg.Delete(ClassDevicesPath, id);
+                }
+                catch (Exception ex) { res.Failed++; _log.Error("Class device enable failed (" + id + "): " + ex.Message); }
+            }
         }
 
         public IReadOnlyList<CheckRow> Check(IEnumerable<Category> cats)

@@ -128,4 +128,64 @@ public class EngineV2Tests
         Assert.Equal(3, reg.GetDword(Usb, "Start"));
         Assert.True(dev.Devices[0].Disabled);
     }
+
+    [Fact]
+    public void Apply_Network_DisablesAllNetDevices_AndRecords()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "N1", Category = Category.Network });
+        dev.Devices.Add(new DeviceInfo { InstanceId = "N2", Category = Category.Network });
+        dev.Devices.Add(new DeviceInfo { InstanceId = "U1", Category = Category.UsbStorage });
+        var e = E(); e.Apply(new[] { Category.Network });
+        Assert.True(dev.Devices[0].Disabled);
+        Assert.True(dev.Devices[1].Disabled);
+        Assert.False(dev.Devices[2].Disabled);
+        Assert.True(e.IsCategoryApplied(Category.Network));
+    }
+
+    [Fact]
+    public void Restore_Network_ReEnablesThem()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "N1", Category = Category.Network });
+        var e = E(); e.Apply(new[] { Category.Network }); e.Restore(new[] { Category.Network });
+        Assert.False(dev.Devices[0].Disabled);
+        Assert.False(e.IsCategoryApplied(Category.Network));
+    }
+
+    [Fact]
+    public void Enforce_Network_DisablesNewlyAppearedDevice()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "N1", Category = Category.Network });
+        var e = E(); var p = new Profile(new[] { Category.Network }, new string[0]);
+        e.Sync(p);
+        dev.Devices.Add(new DeviceInfo { InstanceId = "N2", Category = Category.Network }); // sonradan takildi
+        Assert.True(e.Enforce(p) > 0);
+        Assert.True(dev.Devices[1].Disabled);
+    }
+
+    [Fact]
+    public void ClassBlock_SkipsHidDevices()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "BK", Category = null, IsHid = true }); // BT klavye
+        var e = E(); e.Apply(new[] { Category.Bluetooth });
+        Assert.False(dev.Devices[0].Disabled);
+    }
+
+    [Fact]
+    public void Sync_DropNetwork_ReEnables()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "N1", Category = Category.Network });
+        var e = E(); e.Sync(new Profile(new[] { Category.Network }, new string[0]));
+        Assert.True(dev.Devices[0].Disabled);
+        e.Sync(new Profile(new[] { Category.CdDvd }, new string[0]));
+        Assert.False(dev.Devices[0].Disabled);
+    }
+
+    [Fact]
+    public void Camera_AppliesPolicyAndClassBlockTogether()
+    {
+        dev.Devices.Add(new DeviceInfo { InstanceId = "C1", Category = Category.Camera });
+        var e = E(); e.Apply(new[] { Category.Camera });
+        Assert.Equal(0, reg.GetDword(@"SOFTWARE\Policies\Microsoft\Camera", "AllowCamera"));
+        Assert.True(dev.Devices[0].Disabled);
+    }
 }
