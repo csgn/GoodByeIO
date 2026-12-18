@@ -54,7 +54,12 @@ namespace GoodByeIO.UI
 
         public static Glyph GlyphFor(Category c)
         {
-            switch (c) { case Category.CdDvd: return Glyph.Disc; case Category.Phones: return Glyph.Phone; case Category.Printers: return Glyph.Printer; default: return Glyph.Usb; }
+            switch (c)
+            {
+                case Category.CdDvd: return Glyph.Disc; case Category.Phones: return Glyph.Phone; case Category.Printers: return Glyph.Printer;
+                case Category.Network: return Glyph.Network; case Category.Bluetooth: return Glyph.Bluetooth; case Category.Camera: return Glyph.Camera; case Category.Audio: return Glyph.Audio;
+                default: return Glyph.Usb;
+            }
         }
 
         public GroupCard(Category c, int width)
@@ -79,8 +84,10 @@ namespace GoodByeIO.UI
             _badge.Invalidate();
             Stroke = groupChanged ? Theme.Warning : Theme.Border;
             var subtitle = Strings.T("catsub." + Category);
-            if (devices.Count > 0) subtitle = Strings.T("home.devices.count", devices.Count);
+            if (Category == Category.Bluetooth && groupOn) subtitle = Strings.T("home.bluetooth.warn");
+            else if (devices.Count > 0) subtitle = Strings.T("home.devices.count", devices.Count);
             _sub.Text = subtitle;
+            _sub.ForeColor = (Category == Category.Bluetooth && groupOn) ? Theme.Warning : Theme.Muted;
             _chevron.Visible = devices.Count > 0;
 
             foreach (Control old in _rows.Controls.Cast<Control>().ToList()) old.Dispose();
@@ -95,15 +102,21 @@ namespace GoodByeIO.UI
                 var name = new TextLabel(d.Name ?? d.Id, 9.5f) { Location = new Point(6, 5), Size = new Size(row.Width - 80, 20), AutoEllipsis = true };
                 string state = groupOn ? Strings.T("home.bygroup") : staged ? Strings.T("home.device.blocked") : Strings.T("home.device.allowed");
                 var st = new TextLabel(state, 8.5f, false, changed ? Theme.Warning : groupOn || staged ? Theme.Danger : Theme.Success) { Location = new Point(6, 24), Size = new Size(row.Width - 80, 18) };
-                var t = new ToggleSwitch { Location = new Point(row.Width - 50, 11) };
-                t.SetChecked(groupOn || staged, false);
-                t.Enabled = !groupOn && perDeviceSupported;
-                var tip = new ToolTip();
-                if (!perDeviceSupported) tip.SetToolTip(t, Strings.T("home.device.unsupported"));
-                tip.SetToolTip(name, d.Id);
-                var id = d.Id;
-                t.CheckedChanged += (s, e) => { var h = DeviceToggled; if (h != null) h(id, t.Checked); };
-                row.Controls.AddRange(new Control[] { name, st, t });
+                var tip = new ToolTip(); tip.SetToolTip(name, d.Id);
+                if (GoodByeIO.Core.Rules.ClassBlock(Category))
+                {
+                    row.Controls.AddRange(new Control[] { name, st });
+                }
+                else
+                {
+                    var t = new ToggleSwitch { Location = new Point(row.Width - 50, 11) };
+                    t.SetChecked(groupOn || staged, false);
+                    t.Enabled = !groupOn && perDeviceSupported;
+                    if (!perDeviceSupported) tip.SetToolTip(t, Strings.T("home.device.unsupported"));
+                    var id = d.Id;
+                    t.CheckedChanged += (s, e) => { var h = DeviceToggled; if (h != null) h(id, t.Checked); };
+                    row.Controls.AddRange(new Control[] { name, st, t });
+                }
                 _rows.Controls.Add(row);
                 y += RowH;
             }
