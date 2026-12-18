@@ -61,22 +61,24 @@ A restricted user is told up front what is available. No password is needed to c
   <img src="docs/images/sign-in.png" width="760" alt="Full-screen information screen at sign-in">
 </p>
 
-## USB unlock key and Master USB
+## Master USB
 
-<img src="docs/images/usb.png" width="300" align="right" alt="USB unlock key page">
+<img src="docs/images/usb.png" width="300" align="right" alt="Master USB page">
 
-**USB unlock key.** A physical key for when both the password and the recovery key are lost.
+**One drive, two jobs.** A Master USB is your spare key and also sets up all your other computers. It holds the unlock key, the installer and the settings you choose.
 
-**Master USB.** One drive to set up all your computers. It holds the installer, your settings, the accounts and their restrictions, and the unlock key.
+When it is plugged in, GoodByeIO asks what to do, on the desktop and on the sign-in screen; nothing changes until you choose.
 
-1. Go to **Settings → USB unlock key → Create Master USB**.
-2. On the other PC, run `kur.bat` from the drive.
-3. Enter a password for each account that does not exist there yet.
+1. Go to **Settings → Master USB → Create Master USB** and choose what goes on the drive: all accounts, only the default settings, or one account's settings for everyone.
+2. On the other PC, open the `.goodbyeio` folder on the drive and run `install.bat`.
+3. Enter the password of the computer that created the drive, then one for each account that does not exist there yet.
+
+The settings file on the drive is encrypted with your password (AES-256). The unlock key file is encrypted and tied to that physical drive, so a copy on another drive does not work. **Remove Master USB** deletes the GoodByeIO files from the drive.
 
 A running GoodByeIO also notices the drive and offers to load the settings.
 
 > [!CAUTION]
-> Treat the drive like a house key. It carries a hash of your password, and plugging it into a protected PC that knows the key **turns protection off and resets the password**. Windows account passwords are never written to it.
+> Treat the drive like a house key. It can set up other computers, and anyone who plugs it into a protected PC that knows the key **can turn protection off and reset the password**. Windows account passwords are never written to it.
 
 <br clear="right">
 
@@ -92,7 +94,7 @@ A running GoodByeIO also notices the drive and offers to load the settings.
 2. Open **Settings → Software update**.
 3. Under **From a file**, choose the zip, or drag it onto the page, then press **Update**.
 
-Settings are kept. If the new version does not start, the previous one is restored.
+When the update finishes, the window offers to restart GoodByeIO. Settings are kept, and protection keeps running. If the new version does not start, the previous one is restored.
 
 <br clear="right">
 

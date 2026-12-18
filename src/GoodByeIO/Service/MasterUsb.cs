@@ -34,13 +34,15 @@ namespace GoodByeIO.Service
         [DataMember] public bool Tamper;
         [DataMember] public bool Active;
         [DataMember] public ProfileDto Default;
+        [DataMember] public bool ReplaceProfiles; // tek profilli bellek: Default herkese uygulanir
         [DataMember] public MasterUserDto[] Users;
     }
 
     /// <summary>Master USB: kurulum dosyalari + yapilandirma + kilit acma anahtari yazar ve geri yukler.</summary>
     public class MasterUsb
     {
-        public const string ConfigName = "goodbyeio-config.json";
+        public const string Folder = UsbKeyFile.Folder;
+        public const string ConfigName = "config.json";
 
         readonly IRegistry _reg; readonly IUsbKeyService _usb; readonly ConfigStore _store; readonly ProfileStore _profiles;
         readonly RoleStore _roles; readonly IUserManager _users; readonly Logger _log; readonly string _exe;
@@ -58,14 +60,19 @@ namespace GoodByeIO.Service
             if (string.IsNullOrEmpty(value)) _reg.Delete(PasswordGate.AuthPath, name); else _reg.SetString(PasswordGate.AuthPath, name, value);
         }
 
-        public Response Create(string drive)
+        /// <param name="source">"all" (tum hesaplar), "default" (yalnizca varsayilan) ya da ayari kopyalanacak hesabin SID'i.</param>
+        public Response Create(string drive, string password, string source)
         {
+            var single = !string.IsNullOrEmpty(source) && source != "all";
+            var local = _users.ListLocalUsers();
+            if (single && source != ProfileStore.DefaultSid && !local.Any(u => u.Sid == source)) return Response.Fail(Err.Empty);
             string id, hash;
             if (string.IsNullOrEmpty(drive) || !_usb.Prepare(drive, out id, out hash)) return Response.Fail(Err.Usb);
             _store.Mutate(c => { c.UsbKeyDevice = id; c.UsbKeyHash = hash; });
             try
             {
-                var root = RootOf(drive);
+                var root = Path.Combine(RootOf(drive), Folder);
+                Directory.CreateDirectory(root);
                 var cfg = _store.Current;
                 var dto = new MasterConfigDto
                 {
@@ -73,19 +80,20 @@ namespace GoodByeIO.Service
                     Auth = new MasterAuthDto { Hash = Get("Hash"), Salt = Get("Salt"), Iter = Get("Iter"), RecHash = Get("RecHash"), RecSalt = Get("RecSalt") },
                     UsbKeyDevice = id, UsbKeyHash = hash,
                     StartWithWindows = cfg.StartWithWindows, Tamper = cfg.Tamper, Active = cfg.Active,
-                    Default = CommandHandler.ToDto(_profiles.Default),
-                    Users = _users.ListLocalUsers().Where(u => !u.Disabled).Select(u => new MasterUserDto
+                    Default = CommandHandler.ToDto(single ? _profiles.Get(source) : _profiles.Default),
+                    ReplaceProfiles = single,
+                    Users = local.Where(u => !single && !u.Disabled).Select(u => new MasterUserDto
                     {
                         Name = u.Name, Role = _roles.GetRole(u.Sid).ToString(), Profile = CommandHandler.ToDto(_profiles.Get(u.Sid))
                     }).ToArray()
                 };
-                File.WriteAllText(Path.Combine(root, ConfigName), Json.Write(dto));
+                File.WriteAllText(Path.Combine(root, ConfigName), Sealed.Seal(Json.Write(dto), password));
                 if (File.Exists(_exe))
                 {
                     File.Copy(_exe, Path.Combine(root, "GoodByeIO.exe"), true);
                     if (File.Exists(_exe + ".config")) File.Copy(_exe + ".config", Path.Combine(root, "GoodByeIO.exe.config"), true);
                 }
-                File.WriteAllText(Path.Combine(root, "kur.bat"),
+                File.WriteAllText(Path.Combine(root, "install.bat"),
                     "@echo off\r\nstart \"\" \"%~dp0GoodByeIO.exe\" --setup \"%~dp0" + ConfigName + "\"\r\n");
                 _log.Info("Master USB created on " + drive + ".");
                 return Response.Success();
@@ -93,12 +101,48 @@ namespace GoodByeIO.Service
             catch (Exception ex) { _log.Error("Master USB write failed: " + ex.Message); return Response.Fail(Err.Usb); }
         }
 
-        MasterConfigDto Read(string path)
+        public bool Has(string drive) { return File.Exists(Path.Combine(RootOf(drive), Folder, ConfigName)); }
+
+        /// <summary>Master USB dosyalarini siler (yalnizca bizim yazdiklarimiz); anahtar kaydi bu bellege aitse onu da kaldirir.</summary>
+        public Response Remove(string drive)
         {
+            var d = _usb.ListDrives().FirstOrDefault(x => string.Equals(x.Letter, drive, StringComparison.OrdinalIgnoreCase));
+            if (d == null) return Response.Fail(Err.Usb);
+            try
+            {
+                var root = RootOf(d.Letter);
+                var folder = Path.Combine(root, Folder);
+                foreach (var name in new[] { "GoodByeIO.exe", "GoodByeIO.exe.config", ConfigName, "install.bat", UsbKeyFile.FileName })
+                    Delete(Path.Combine(folder, name));
+                if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+                // 4.0-4.3 surumleri dosyalari koke yaziyordu.
+                if (File.Exists(Path.Combine(root, "goodbyeio-config.json")))
+                    foreach (var name in new[] { "goodbyeio-config.json", "kur.bat", "GoodByeIO.exe", "GoodByeIO.exe.config" }) Delete(Path.Combine(root, name));
+                Delete(Path.Combine(root, UsbKeyFile.FileName));
+                if (string.Equals(_store.Current.UsbKeyDevice, d.DeviceId, StringComparison.OrdinalIgnoreCase))
+                    _store.Mutate(c => { c.UsbKeyDevice = null; c.UsbKeyHash = null; });
+                _log.Info("Master USB removed from " + d.Letter + ".");
+                return Response.Success();
+            }
+            catch (Exception ex) { _log.Error("Master USB removal failed: " + ex.Message); return Response.Fail(Err.Usb); }
+        }
+
+        static void Delete(string file)
+        {
+            if (!File.Exists(file)) return;
+            File.SetAttributes(file, FileAttributes.Normal); // anahtar gizli+salt okunur yazilir
+            File.Delete(file);
+        }
+
+        MasterConfigDto Read(string path, string password, out string error)
+        {
+            error = Err.Usb;
             try
             {
                 if (string.IsNullOrEmpty(path) || !File.Exists(path) || new FileInfo(path).Length > 1024 * 1024) return null;
-                var d = Json.Read<MasterConfigDto>(File.ReadAllText(path));
+                var json = Sealed.Open(File.ReadAllText(path), password);
+                if (json == null) { error = Err.Wrong; return null; }
+                var d = Json.Read<MasterConfigDto>(json);
                 if (d == null || d.Format != 1 || d.Auth == null || string.IsNullOrEmpty(d.Auth.Hash) || string.IsNullOrEmpty(d.Auth.Salt)) return null;
                 // Bozuk base64 parola denetimini kalici olarak kirar; bastan reddet.
                 Convert.FromBase64String(d.Auth.Hash); Convert.FromBase64String(d.Auth.Salt);
@@ -113,26 +157,30 @@ namespace GoodByeIO.Service
         }
 
         /// <summary>Yapilandirmadaki hesaplar; Sid bos ise bu bilgisayarda yok demektir.</summary>
-        public Response Inspect(string path)
+        public Response Inspect(string path, string password)
         {
-            var d = Read(path);
-            if (d == null) return Response.Fail(Err.Usb);
+            string error;
+            var d = Read(path, password, out error);
+            if (d == null) return Response.Fail(error);
             var local = _users.ListLocalUsers();
             return new Response
             {
                 Ok = true,
+                ReplaceAll = d.ReplaceProfiles,
                 Users = (d.Users ?? new MasterUserDto[0]).Select(u => { var l = Find(local, u.Name); return new UserDto { Name = u.Name, Role = u.Role, Sid = l == null ? null : l.Sid }; }).ToArray()
             };
         }
 
-        public Response Import(string path, string callerSid, NewUserDto[] newUsers)
+        public Response Import(string path, string password, string callerSid, NewUserDto[] newUsers)
         {
-            var d = Read(path);
-            if (d == null) return Response.Fail(Err.Usb);
+            string error;
+            var d = Read(path, password, out error);
+            if (d == null) return Response.Fail(error);
             Put("Hash", d.Auth.Hash); Put("Salt", d.Auth.Salt); Put("Iter", d.Auth.Iter);
             Put("RecHash", d.Auth.RecHash); Put("RecSalt", d.Auth.RecSalt);
             _usb.Disarm(); // takili anahtar yuklemeden hemen sonra korumayi kapatmasin
             _store.Mutate(c => { c.UsbKeyDevice = d.UsbKeyDevice; c.UsbKeyHash = d.UsbKeyHash; c.StartWithWindows = d.StartWithWindows; c.Tamper = d.Tamper; });
+            if (d.ReplaceProfiles) foreach (var old in _profiles.Sids().ToList()) _profiles.Remove(old);
             if (d.Default != null) _profiles.Default = CommandHandler.FromDto(d.Default);
             _roles.SetRole(callerSid, Role.Admin); // yukleyen her zaman yonetici kalir
 

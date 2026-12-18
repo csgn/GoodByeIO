@@ -23,8 +23,13 @@ namespace GoodByeIO.UI
         KeyboardHook _ssHook;
         int _lastViolation;
         bool _monitorNotified;
+        bool _updated;
+        // Yalnizca kurulu kopya "guncellendi" der; indirilen bir exe'den calisan kopya demez.
+        readonly bool _installed = string.Equals(Application.ExecutablePath, Installer.InstalledExe, StringComparison.OrdinalIgnoreCase);
         readonly HashSet<string> _seenConfigs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string _offeredConfig;
+        string _offeredConfig; // takili bellekteki ayar dosyasi
+        int _lastKeyOffer;
+        UsbPromptForm _usbPrompt;
 
         public TrayApp(EventWaitHandle showSignal, bool openNow)
         {
@@ -34,7 +39,7 @@ namespace GoodByeIO.UI
             _icon.Icon = Theme.TrayIcon(false);
             _icon.Visible = true;
             BuildMenu();
-            _icon.BalloonTipClicked += (s, e) => { if (_offeredConfig != null) { var p = _offeredConfig; _offeredConfig = null; new ImportForm(p).Show(); } };
+            _icon.BalloonTipClicked += (s, e) => { if (_updated) Open(); else if (_usbPrompt != null && !_usbPrompt.IsDisposed) _usbPrompt.Activate(); };
             _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
             new Thread(() => { while (showSignal.WaitOne()) _ui.Post(_ => Open(), null); }) { IsBackground = true }.Start();
             _poll.Tick += (s, e) => Poll();
@@ -97,36 +102,62 @@ namespace GoodByeIO.UI
                 Notify(r.Status);
                 if (r.Status.Role != _role) { _role = r.Status.Role ?? "Admin"; BuildMenu(); }
                 if (r.Status.SessionLocked && !_lock.IsOpen) { _flyout.HideFlyout(); _lock.Open(r.Status.Role); }
-                if (_role == "Admin" && !r.Status.SessionLocked) await LookForMasterUsb();
+                if (!r.Status.SessionLocked) await LookForMasterUsb(r.Status); // kilitliyken giris ekrani sorar
+                CheckUpdated(r.Status);
             }
             finally { _polling = false; }
         }
 
-        // Takilan bellekte Master USB yapilandirmasi varsa yoneticiye yuklemeyi onerir.
-        async System.Threading.Tasks.Task LookForMasterUsb()
+        // Master USB takildiginda bildirim verir ve ne yapilacagini sorar.
+        async System.Threading.Tasks.Task LookForMasterUsb(StatusDto st)
         {
-            var found = await System.Threading.Tasks.Task.Run(() =>
+            bool newKey = st.KeyOffer && st.KeyOfferId != _lastKeyOffer;
+            if (newKey) _lastKeyOffer = st.KeyOfferId;
+            bool newConfig = false;
+            if (_role == "Admin") // ayarlari yalnizca yonetici yukleyebilir
             {
-                var res = new List<string>();
-                var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-                foreach (var d in DriveInfo.GetDrives())
+                var found = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    try
+                    var res = new List<string>();
+                    var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+                    foreach (var d in DriveInfo.GetDrives())
                     {
-                        if (d.Name.Equals(system, StringComparison.OrdinalIgnoreCase) || d.DriveType == DriveType.Network || !d.IsReady) continue;
-                        var path = Path.Combine(d.Name, MasterUsb.ConfigName);
-                        if (File.Exists(path)) res.Add(path);
+                        try
+                        {
+                            if (d.Name.Equals(system, StringComparison.OrdinalIgnoreCase) || d.DriveType == DriveType.Network || !d.IsReady) continue;
+                            var path = Path.Combine(d.Name, MasterUsb.Folder, MasterUsb.ConfigName);
+                            if (File.Exists(path)) res.Add(path);
+                        }
+                        catch { }
                     }
-                    catch { }
-                }
-                return res;
-            });
-            _seenConfigs.RemoveWhere(p => !found.Contains(p, StringComparer.OrdinalIgnoreCase));
-            var fresh = found.FirstOrDefault(p => !_seenConfigs.Contains(p));
-            if (fresh == null) return;
-            _seenConfigs.Add(fresh);
-            _offeredConfig = fresh;
+                    return res;
+                });
+                _seenConfigs.RemoveWhere(p => !found.Contains(p, StringComparer.OrdinalIgnoreCase));
+                var fresh = found.FirstOrDefault(p => !_seenConfigs.Contains(p));
+                if (fresh != null) { _seenConfigs.Add(fresh); newConfig = true; }
+                _offeredConfig = fresh ?? found.FirstOrDefault();
+            }
+            else _offeredConfig = null;
+            if (!newKey && !newConfig) return;
+            if (_usbPrompt != null && !_usbPrompt.IsDisposed) _usbPrompt.Close();
             _icon.ShowBalloonTip(8000, Strings.T("app.name"), Strings.T("notify.master"), ToolTipIcon.Info);
+            _usbPrompt = new UsbPromptForm(st.KeyOffer, _offeredConfig);
+            _usbPrompt.Show();
+            _usbPrompt.Activate();
+        }
+
+        // Servis bizden yeni bir surumdeyse: yoneticiye "yeniden baslat" sunulur, kisitli oturumda sessizce yenilenir.
+        void CheckUpdated(StatusDto st)
+        {
+            if (!_installed || Updater.Compare(st.Version, Updater.CurrentVersion) <= 0) return;
+            if (_role != "Admin")
+            {
+                if (!_lock.IsOpen) RestartFrom(Installer.InstalledExe, "--tray");
+                return;
+            }
+            if (_updated) return;
+            _updated = true;
+            if (!_flyout.Visible) _icon.ShowBalloonTip(6000, Strings.T("app.name"), Strings.T("notify.restart"), ToolTipIcon.Info);
         }
 
         void UpdateScreenshotHook(StatusDto st)
@@ -160,6 +191,7 @@ namespace GoodByeIO.UI
         {
             if (_lock.IsOpen) { _lock.Focus(); return; }
             if (_flyout.Visible) { _flyout.ShowAtTaskbar(); return; }
+            if (_updated) { _flyout.Reset(new UpdatingPage(null)); _flyout.ShowAtTaskbar(); return; }
             _flyout.Reset(_role == "Admin" ? (Page)new LoadingPage() : new InfoPage());
             _flyout.ShowAtTaskbar();
         }
@@ -186,11 +218,11 @@ namespace GoodByeIO.UI
         }
 
         /// <summary>Kurulumdan sonra kurulu kopyayi baslatir ve bu kopyayi kapatir.</summary>
-        public void RestartFrom(string exe)
+        public void RestartFrom(string exe, string args = "")
         {
             _icon.Visible = false;
             Program.ReleaseInstance();
-            try { Process.Start(exe); } catch { }
+            try { Process.Start(exe, args); } catch { }
             ExitThread();
             Environment.Exit(0);
         }

@@ -183,14 +183,18 @@ public class MasterUsbTests
         var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
         a.Users.Users.Add(new UserDto { Name = "tamirci", Sid = "S-T" });
         a.Profiles.Set("S-T", new Profile(new[] { Category.Camera }, null, new[] { "word.exe" }));
-        Assert.True(a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:" }).Ok);
-        var config = Path.Combine(dir, MasterUsb.ConfigName);
-        Assert.True(File.Exists(Path.Combine(dir, "kur.bat")));
-        Assert.DoesNotContain("\"pw\"", File.ReadAllText(config));
+        Assert.True(a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:", Password = "pw" }).Ok);
+        var folder = Path.Combine(dir, ".goodbyeio");
+        var config = Path.Combine(folder, MasterUsb.ConfigName);
+        Assert.True(File.Exists(Path.Combine(folder, "install.bat")));
+        Assert.Equal(new[] { ".goodbyeio" }, new DirectoryInfo(dir).GetFileSystemInfos().Select(x => x.Name).ToArray()); // kokte baska dosya yok
+        var raw = File.ReadAllText(config);
+        Assert.DoesNotContain("tamirci", raw); Assert.DoesNotContain("word.exe", raw); Assert.DoesNotContain("UsbKeyHash", raw);
 
         var b = new Pc(dir);
-        Assert.Null(b.Call(new Request { Cmd = Cmd.InspectConfig, Name = config }).Users.Single().Sid);
-        var r = b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, NewUsers = new[] { new NewUserDto { Name = "tamirci", Password = "x1" } } });
+        Assert.Equal(Err.Wrong, b.Call(new Request { Cmd = Cmd.InspectConfig, Name = config, MasterPassword = "nope" }).Error);
+        Assert.Null(b.Call(new Request { Cmd = Cmd.InspectConfig, Name = config, MasterPassword = "pw" }).Users.Single().Sid);
+        var r = b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, MasterPassword = "pw", NewUsers = new[] { new NewUserDto { Name = "tamirci", Password = "x1" } } });
         Assert.True(r.Ok); Assert.Empty(r.Users);
         Assert.Equal(VerifyResult.Ok, b.Gate.Verify("pw"));
         Assert.Equal(a.Store.Current.UsbKeyHash, b.Store.Current.UsbKeyHash);
@@ -200,18 +204,73 @@ public class MasterUsbTests
     }
 
     [Fact]
+    public void CreateMaster_NeedsPassword_AndRemoveMasterCleansTheDrive()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gbio-t", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "my-photos.txt"), "keep");
+        var a = new Pc(dir);
+        var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
+        Assert.Equal(Err.Wrong, a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:", Password = "bad" }).Error);
+        a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:", Password = "pw" });
+        Assert.True(a.Call(new Request { Cmd = Cmd.Drives, Token = token }).Drives.Single().HasMaster);
+
+        Assert.True(a.Call(new Request { Cmd = Cmd.RemoveMaster, Token = token, Drive = "E:" }).Ok);
+
+        Assert.Equal(new[] { "my-photos.txt" }, new DirectoryInfo(dir).GetFileSystemInfos().Select(x => x.Name).ToArray());
+        Assert.Null(a.Store.Current.UsbKeyHash);
+        Assert.False(a.Call(new Request { Cmd = Cmd.Drives, Token = token }).Drives.Single().HasMaster);
+        Assert.Equal(Err.Usb, a.Call(new Request { Cmd = Cmd.RemoveMaster, Token = token, Drive = "Z:" }).Error);
+    }
+
+    [Theory]
+    [InlineData("default", Category.UsbStorage)]
+    [InlineData("S-T", Category.Camera)]
+    public void SingleProfileMaster_CarriesNoAccounts_AndReplacesPerAccountSettings(string source, Category expected)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gbio-t", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var a = new Pc(dir);
+        var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
+        a.Users.Users.Add(new UserDto { Name = "tamirci", Sid = "S-T" });
+        a.Profiles.Default = new Profile(new[] { Category.UsbStorage }, null);
+        a.Profiles.Set("S-T", new Profile(new[] { Category.Camera }, null));
+        Assert.True(a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:", Password = "pw", Source = source }).Ok);
+        var config = Path.Combine(dir, MasterUsb.Folder, MasterUsb.ConfigName);
+
+        var b = new Pc(dir);
+        b.Profiles.Set("S-OLD", new Profile(new[] { Category.Printers }, null));
+        var info = b.Call(new Request { Cmd = Cmd.InspectConfig, Name = config, MasterPassword = "pw" });
+        Assert.Empty(info.Users); Assert.True(info.ReplaceAll);
+        Assert.True(b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, MasterPassword = "pw" }).Ok);
+
+        Assert.Equal(new[] { expected }, b.Profiles.Default.Categories.ToArray());
+        Assert.Equal(new[] { expected }, b.Profiles.Get("S-OLD").Categories.ToArray());
+    }
+
+    [Fact]
+    public void CreateMaster_UnknownSource_Refused()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gbio-t", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var a = new Pc(dir);
+        var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
+        Assert.Equal(Err.Empty, a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:", Password = "pw", Source = "S-NOBODY" }).Error);
+    }
+
+    [Fact]
     public void ImportOnConfiguredPc_NeedsItsPassword()
     {
         var dir = Path.Combine(Path.GetTempPath(), "gbio-t", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var a = new Pc(dir);
         var token = a.Call(new Request { Cmd = Cmd.Setup, NewPassword = "pw" }).Token;
-        a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:" });
+        a.Call(new Request { Cmd = Cmd.CreateMaster, Token = token, Drive = "E:", Password = "pw" });
         var b = new Pc(dir);
         b.Call(new Request { Cmd = Cmd.Setup, NewPassword = "other" });
-        var config = Path.Combine(dir, MasterUsb.ConfigName);
-        Assert.Equal(Err.Wrong, b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, Password = "pw" }).Error);
-        Assert.True(b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, Password = "other" }).Ok);
+        var config = Path.Combine(dir, MasterUsb.Folder, MasterUsb.ConfigName);
+        Assert.Equal(Err.Wrong, b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, MasterPassword = "pw", Password = "pw" }).Error);
+        Assert.True(b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, MasterPassword = "pw", Password = "other" }).Ok);
     }
 }
 

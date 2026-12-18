@@ -12,7 +12,7 @@ namespace GoodByeIO.Service
     {
         static readonly TimeSpan TokenLife = TimeSpan.FromMinutes(15);
         static readonly HashSet<string> TokenCommands = new HashSet<string> { Cmd.Devices, Cmd.Checks, Cmd.Log, Cmd.ClearLog,
-            Cmd.Activate, Cmd.Apply, Cmd.Settings, Cmd.Drives, Cmd.PrepareKey, Cmd.RemoveKey,
+            Cmd.Activate, Cmd.Apply, Cmd.Settings, Cmd.Drives, Cmd.PrepareKey, Cmd.RemoveKey, Cmd.RemoveMaster,
             Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole, Cmd.Update, Cmd.GetProfile, Cmd.Apps, Cmd.CreateMaster };
 
         readonly ShieldEngine _e; readonly PasswordGate _g; readonly ConfigStore _store; readonly IDeviceControl _dev;
@@ -45,7 +45,7 @@ namespace GoodByeIO.Service
         static readonly HashSet<string> AdminCommands = new HashSet<string> {
             Cmd.Activate, Cmd.Deactivate, Cmd.Apply, Cmd.Settings, Cmd.ClearLog, Cmd.PrepareKey, Cmd.RemoveKey,
             Cmd.Uninstall, Cmd.ChangePassword, Cmd.RegenRecovery, Cmd.Recover,
-            Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole, Cmd.Update, Cmd.GetProfile, Cmd.Apps, Cmd.CreateMaster };
+            Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole, Cmd.Update, Cmd.GetProfile, Cmd.Apps, Cmd.CreateMaster, Cmd.RemoveMaster };
 
         Role RoleOf(int session) { return _roles.GetRole(_sid(session)); }
 
@@ -78,6 +78,11 @@ namespace GoodByeIO.Service
                     var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
                     return new Response { Ok = true, Token = NewToken(session) };
                 }
+                case Cmd.UseKey:
+                    // Parola istenmez: takili ve dogrulanmis anahtarin kendisi yetkidir.
+                    if (!_usb.KeyReady) return Response.Fail(Err.Usb);
+                    OnUsbKeyVerified();
+                    return Response.Success();
                 case Cmd.Verify:
                 {
                     var err = CheckPassword(r.Password); return err != null ? Response.Fail(err) : Response.Success();
@@ -164,8 +169,8 @@ namespace GoodByeIO.Service
                 {
                     if (r.Cmd == Cmd.ImportConfig) { var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err); }
                 }
-                if (r.Cmd == Cmd.InspectConfig) return Master.Inspect(r.Name);
-                var res = Master.Import(r.Name, _sid(session), r.NewUsers);
+                if (r.Cmd == Cmd.InspectConfig) return Master.Inspect(r.Name, r.MasterPassword);
+                var res = Master.Import(r.Name, r.MasterPassword, _sid(session), r.NewUsers);
                 if (!res.Ok) return res;
                 if (_store.Current.Active) _e.Sync(ActiveProfile());
                 Reconcile();
@@ -221,8 +226,13 @@ namespace GoodByeIO.Service
                 case Cmd.Apps:
                     return new Response { Ok = true, Apps = AppCatalog().ToArray() };
                 case Cmd.CreateMaster:
+                {
                     if (Master == null) return Response.Fail(Err.Unknown);
-                    return Master.Create(r.Drive);
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err); // yapilandirma bu parolayla sifrelenir
+                    return Master.Create(r.Drive, r.Password, r.Source);
+                }
+                case Cmd.RemoveMaster:
+                    return Master == null ? Response.Fail(Err.Unknown) : Master.Remove(r.Drive);
                 case Cmd.Settings:
                 {
                     if (r.Settings == null) return Response.Fail(Err.Empty);
@@ -231,7 +241,9 @@ namespace GoodByeIO.Service
                     return Response.Success();
                 }
                 case Cmd.Drives:
-                    return new Response { Ok = true, Drives = _usb.ListDrives().ToArray() };
+                    var drives = _usb.ListDrives().ToArray();
+                    if (Master != null) foreach (var d in drives) d.HasMaster = Master.Has(d.Letter);
+                    return new Response { Ok = true, Drives = drives };
                 case Cmd.PrepareKey:
                 {
                     string id, hash;
@@ -334,6 +346,8 @@ namespace GoodByeIO.Service
                 Version = Version,
                 Role = RoleOf(session).ToString(),
                 Monitoring = c.Active,
+                KeyOffer = _usb.KeyReady,
+                KeyOfferId = _usb.KeyOfferId,
                 ViolationId = _feed != null ? _feed.Id : 0,
                 ViolationKind = _feed != null ? _feed.Kind : null,
                 ActiveSid = _activeSid()

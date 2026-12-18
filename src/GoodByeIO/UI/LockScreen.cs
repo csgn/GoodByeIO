@@ -43,6 +43,7 @@ namespace GoodByeIO.UI
             var r = await Svc.CallAsync(new Request { Cmd = Cmd.Status });
             if (!IsOpen) return;
             if (r.Ok && !r.Status.SessionLocked) { Close(); return; }
+            foreach (var f in _forms) if (f.IsMain) f.ShowKeyOffer(r.Ok && r.Status.KeyOffer, r.Ok ? r.Status.KeyOfferId : 0);
             foreach (var f in _forms) { f.TopMost = true; if (f.IsMain && !f.ContainsFocus) { f.Activate(); f.FocusInput(); } }
             _poll.Start();
         }
@@ -167,6 +168,34 @@ namespace GoodByeIO.UI
             _err.Top = go.Bottom + 2;
             var st = await Svc.CallAsync(new Request { Cmd = Cmd.Status });
             if (!AllowClose && st.Ok) view.Show(st.Status.Profile, true);
+        }
+
+        Panel _keyBar;
+        int _ignoredOffer;
+
+        /// <summary>Giris ekraninda Master USB takildiginda ustte cikan soru.</summary>
+        public void ShowKeyOffer(bool offered, int id)
+        {
+            if (!offered || id == _ignoredOffer) { if (_keyBar != null) _keyBar.Visible = false; return; }
+            if (_keyBar == null)
+            {
+                const int w = 640;
+                _keyBar = new Panel { Bounds = new Rectangle((Width - w) / 2, 16, w, 96), BackColor = Color.FromArgb(30, 58, 138) };
+                var text = new Label { Text = Strings.T("usbprompt.lock"), ForeColor = Color.White, Font = Theme.Ui(10.5f, true), TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(10, 6, w - 20, 40), BackColor = Color.Transparent };
+                var yes = new FlatButton { Kind = ButtonKind.Danger, Text = Strings.T("usbprompt.unlock"), Bounds = new Rectangle(20, 50, 420, 36) };
+                var no = new FlatButton { Kind = ButtonKind.Light, Text = Strings.T("usbprompt.later"), Bounds = new Rectangle(452, 50, 168, 36) };
+                yes.Click += async (s, e) =>
+                {
+                    var r = await Svc.CallAsync(new Request { Cmd = Cmd.UseKey });
+                    if (AllowClose) return;
+                    if (r.Ok) _owner.Close(); else _err.Text = Svc.ErrorText(r);
+                };
+                no.Click += (s, e) => { _ignoredOffer = (int)_keyBar.Tag; _keyBar.Visible = false; };
+                _keyBar.Controls.AddRange(new Control[] { text, yes, no });
+                Controls.Add(_keyBar);
+                System.Media.SystemSounds.Exclamation.Play();
+            }
+            _keyBar.Tag = id; _keyBar.Visible = true; _keyBar.BringToFront();
         }
 
         void Power(string flag)

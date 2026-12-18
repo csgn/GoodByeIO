@@ -86,7 +86,7 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 - [ ] Korumayı kapat: tüm klasör izinleri geri gelir (`icacls` ile DENY kalmadığını kontrol et). Aynısı kaldırmadan sonra.
 - [ ] Hesap silerken yükleniyor ekranı görünür.
 - [ ] USB bellek (mümkünse UASP) listede görünür; anahtar oluşturunca takılıyken koruma kapanmaz, çıkarıp takınca kapanır.
-- [ ] Master USB oluştur, ikinci VM'de `kur.bat`: kurulur, eksik hesap parolası sorulur, ayarlar yüklenir.
+- [ ] Master USB oluştur, ikinci VM'de `.goodbyeio\install.bat`: kurulur, eksik hesap parolası sorulur, ayarlar yüklenir.
 - [ ] Kurulu VM'de belleği tak (koruma kapalı): yükleme bildirimi gelir, mevcut parolayı ister.
 
 ## v4.1
@@ -113,3 +113,14 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 - [ ] Güncelleme sayfası açılınca "En güncel sürümü kullanıyorsunuz" (ya da yeni sürüm) yazar.
 - [ ] Ağ bağlantısı kesikken yalnızca "İnternet bağlantınız yok" yazar; zip ile güncelleme çalışır.
 - [ ] Eski sürüm kuruluyken "İndir ve güncelle" parolayı sorar, günceller, ayarlar kalır.
+
+## v4.4
+
+- [ ] Güncellemede pencere açık kalır: "Güncelleniyor" sonra "Programı yeniden başlat"; düğme yeni sürümü açar.
+- [ ] Aynı anda açık kısıtlı oturumun tepsisi kendiliğinden yeni sürüme geçer.
+- [ ] Üst üste iki güncelleme (eski tepsi hâlâ açıkken) başarısız olmaz.
+- [ ] Master USB'deki config.json ve GoodByeIO.key okunabilir metin içermez; yüklerken parola sorulur.
+- [ ] "Master USB'yi kaldır" yalnızca GoodByeIO dosyalarını siler.
+- [ ] Sihirbazda üç seçenek de çalışır; tek ayarlı bellek yüklenince tüm hesaplar o ayarı alır.
+- [ ] 4.3.1 kuruluyken 4.4.0 zip ile güncelle, mesaj kutusunu bir süre açık bırak: kapattıktan sonra tepsi simgesi geri gelir.
+- [ ] Koruma açıkken anahtar takılınca soru çıkar (masaüstü ve giriş ekranı); "Hiçbir şey yapma" hiçbir şeyi değiştirmez.

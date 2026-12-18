@@ -1,6 +1,6 @@
 # GoodByeIO v2 — Tasarım eki (kullanıcı istekleri, soru sorulmadan önerilen ayarlarla)
 
-Bu ek, `2026-12-18-teslim-modu-design.md` üzerine gelir; çelişkide bu ek geçerlidir.
+Bu ek, `2026-12-18-delivery-mode-design.md` üzerine gelir; çelişkide bu ek geçerlidir.
 
 ## İstekler (kullanıcıdan)
 - Ad: **GoodByeIO**. Modern, kurumsal arayüz; ikonlar.

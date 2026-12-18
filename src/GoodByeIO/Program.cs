@@ -3,6 +3,7 @@ using System.Linq;
 using System.ServiceProcess;
 using System.Threading;
 using System.Windows.Forms;
+using GoodByeIO.Core;
 using GoodByeIO.Service;
 using GoodByeIO.UI;
 
@@ -10,7 +11,7 @@ namespace GoodByeIO
 {
     static class Program
     {
-        static Mutex _instance;
+        static TrayInstance _instance;
 
         [STAThread]
         static int Main(string[] args)
@@ -34,15 +35,14 @@ namespace GoodByeIO
             Application.SetCompatibleTextRenderingDefault(false);
             if (mode == "--setup" && args.Length > 1) return Setup(args[1]);
             if (mode == "--import" && args.Length > 1) { Application.Run(new ImportForm(args[1])); return 0; }
-            bool created;
-            _instance = new Mutex(true, @"Local\GoodByeIO.Tray", out created);
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\GoodByeIO.Show");
-            if (!created) { show.Set(); return 0; }
+            _instance = TrayInstance.Acquire(@"Local\GoodByeIO.Tray", mode == "--tray");
+            if (_instance == null) { if (mode != "--tray") show.Set(); return 0; }
             Application.Run(new TrayApp(show, mode != "--tray"));
             return 0;
         }
 
-        // Master USB kur.bat: kur (UAC), yapilandirmayi oturumun kullanicisi olarak yukle, tepsiyi baslat.
+        // Master USB install.bat: kur (UAC), yapilandirmayi oturumun kullanicisi olarak yukle, tepsiyi baslat.
         static int Setup(string config)
         {
             if (!Installer.IsInstalled() && (Installer.RunElevated("--install") != 0 || !Installer.IsInstalled()))
@@ -57,7 +57,7 @@ namespace GoodByeIO
 
         public static void ReleaseInstance()
         {
-            try { if (_instance != null) { _instance.ReleaseMutex(); _instance.Dispose(); _instance = null; } } catch { }
+            if (_instance != null) { _instance.Dispose(); _instance = null; }
         }
     }
 }

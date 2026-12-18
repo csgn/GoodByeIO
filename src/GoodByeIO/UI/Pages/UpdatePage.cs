@@ -123,11 +123,11 @@ namespace GoodByeIO.UI
 
         void Install(string zip)
         {
-            if (zip == null) return;
+            string version;
+            if (zip == null || !Updater.ValidateZip(zip, out version)) return;
             var r = PasswordPrompt.Ask(Shell, "update.confirm", p => Svc.Call(new Request { Cmd = Cmd.Update, Password = p, Name = zip }, 30000));
             if (r == null) return;
-            MessageBox.Show(Shell, Strings.T("update.started"), "GoodByeIO", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            Shell.App.ExitNow();
+            Shell.Reset(new UpdatingPage(version));
         }
     }
 }

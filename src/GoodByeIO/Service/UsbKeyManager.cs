@@ -20,7 +20,8 @@ namespace GoodByeIO.Service
 
         /// <summary>Yeni hazirlanan anahtar takiliyken tetiklenmesin: once cikarilip yeniden takilmali.</summary>
         public void Disarm() { _armed = false; }
-        public Action Verified;
+        public bool KeyReady { get; private set; }
+        public int KeyOfferId { get; private set; }
 
         public UsbKeyManager(ShieldEngine e, ConfigStore store, SessionLocks locks, PnpDeviceControl pnp, Logger log)
         {
@@ -61,9 +62,12 @@ namespace GoodByeIO.Service
             if (drive == null || string.IsNullOrEmpty(drive.DeviceId)) { _log.Warn("USB drive not found: " + letter); return false; }
             try
             {
-                var path = Path.Combine(drive.Letter + "\\", UsbKeyFile.FileName);
-                if (File.Exists(path)) File.SetAttributes(path, FileAttributes.Normal);
-                File.WriteAllText(path, UsbKeyFile.Build(out hash));
+                var paths = UsbKeyFile.Paths(drive.Letter + "\\");
+                var path = paths[0];
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                foreach (var old in paths) if (File.Exists(old)) File.SetAttributes(old, FileAttributes.Normal);
+                if (File.Exists(paths[1])) File.Delete(paths[1]); // eski konumdaki gecersiz anahtar
+                File.WriteAllText(path, UsbKeyFile.Build(out hash, drive.DeviceId));
                 File.SetAttributes(path, FileAttributes.Hidden | FileAttributes.ReadOnly);
                 deviceId = drive.DeviceId;
                 Disarm();
@@ -76,10 +80,11 @@ namespace GoodByeIO.Service
         public void Tick()
         {
             var cfg = _store.Current;
-            if (_busy || cfg.UsbKeyDevice == null || cfg.UsbKeyHash == null || !(cfg.Active || _locks.Any)) return;
+            if (_busy) return;
+            if (cfg.UsbKeyDevice == null || cfg.UsbKeyHash == null || !(cfg.Active || _locks.Any)) { KeyReady = false; return; }
             bool present = _pnp.IsPresent(cfg.UsbKeyDevice);
-            if (!present) { _wasPresent = false; _armed = true; return; }
-            if (!_armed) return;
+            if (!present) { _wasPresent = false; _armed = true; KeyReady = false; return; }
+            if (!_armed || KeyReady) return;
             if (_wasPresent && (DateTime.UtcNow - _lastAttempt).TotalSeconds < 60) return;
             _wasPresent = true; _lastAttempt = DateTime.UtcNow; _busy = true;
             new Thread(() => { try { TryUnlock(cfg); } finally { _busy = false; } }) { IsBackground = true }.Start();
@@ -100,23 +105,24 @@ namespace GoodByeIO.Service
                     foreach (var d in ListDrives())
                     {
                         if (!string.Equals(d.DeviceId, cfg.UsbKeyDevice, StringComparison.OrdinalIgnoreCase)) continue;
-                        var path = Path.Combine(d.Letter + "\\", UsbKeyFile.FileName);
-                        try
+                        foreach (var path in UsbKeyFile.Paths(d.Letter + "\\"))
                         {
-                            if (File.Exists(path) && new FileInfo(path).Length < 4096 && UsbKeyFile.Verify(File.ReadAllText(path), cfg.UsbKeyHash)) { ok = true; break; }
+                            try
+                            {
+                                if (File.Exists(path) && new FileInfo(path).Length < 4096 && UsbKeyFile.Verify(File.ReadAllText(path), cfg.UsbKeyHash, cfg.UsbKeyDevice)) { ok = true; break; }
+                            }
+                            catch (Exception ex) { _log.Warn("USB key read failed: " + ex.Message); }
                         }
-                        catch (Exception ex) { _log.Warn("USB key read failed: " + ex.Message); }
+                        if (ok) break;
                     }
                 }
             }
             finally
             {
-                if (ok) { var v = Verified; if (v != null) v(); }
-                else
-                {
-                    _log.Warn("USB unlock key invalid or unreadable.");
-                    if (lifted && _store.Current.Active) _e.Apply(new[] { Category.UsbStorage });
-                }
+                // Kullanici karar verene kadar hicbir sey degismez: USB engeli geri konur.
+                if (lifted && _store.Current.Active) _e.Apply(new[] { Category.UsbStorage });
+                if (ok) { KeyOfferId++; KeyReady = true; _log.Info("USB unlock key verified; waiting for the user's choice."); }
+                else _log.Warn("USB unlock key invalid or unreadable.");
             }
         }
     }

@@ -57,7 +57,6 @@ namespace GoodByeIO.Service
                 engine.Sync(profiles.Effective(activeSid(), roles));
                 _enforcer.Reconcile();
             };
-            usb.Verified = handler.OnUsbKeyVerified;
             handler.UninstallApproved += () => { _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); };
             handler.UsbUnlocked += () => { _relaxed = true; ServiceSecurity.Apply(false, _log); };
             handler.UpdateRequested += tempExe =>

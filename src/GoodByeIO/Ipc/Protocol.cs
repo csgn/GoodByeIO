@@ -14,7 +14,7 @@ namespace GoodByeIO.Ipc
             PrepareKey = "preparekey", RemoveKey = "removekey", Uninstall = "uninstall",
             Users = "users", CreateUser = "createuser", DeleteUser = "deleteuser", SetRole = "setrole",
             StopService = "stopservice", Update = "update", GetProfile = "getprofile", Apps = "apps",
-            CreateMaster = "createmaster", InspectConfig = "inspectconfig", ImportConfig = "importconfig";
+            CreateMaster = "createmaster", RemoveMaster = "removemaster", UseKey = "usekey", InspectConfig = "inspectconfig", ImportConfig = "importconfig";
     }
 
     public static class Err
@@ -44,6 +44,8 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Version;
         [DataMember] public string Role;
         [DataMember] public bool Monitoring;
+        [DataMember] public bool KeyOffer;
+        [DataMember] public int KeyOfferId;
         [DataMember] public int ViolationId;
         [DataMember] public string ViolationKind;
         [DataMember] public string ActiveSid;
@@ -90,6 +92,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Label;
         [DataMember] public string DeviceId;
         [DataMember] public string Size;
+        [DataMember] public bool HasMaster; // bellekte Master USB dosyalari var
     }
 
     [DataContract] public class ProfileDto
@@ -117,6 +120,8 @@ namespace GoodByeIO.Ipc
     [DataContract] public class Request
     {
         [DataMember] public string Cmd;
+        [DataMember] public string Source; // Master USB'ye yazilacak ayarlar: "all", "default" ya da hesap SID'i
+        [DataMember] public string MasterPassword; // Master USB yapilandirmasini acan parola
         [DataMember] public string Token;
         [DataMember] public string Password;
         [DataMember] public string NewPassword;
@@ -148,6 +153,7 @@ namespace GoodByeIO.Ipc
         [DataMember] public string Sid;
         [DataMember] public ProfileDto Profile;
         [DataMember] public AppDto[] Apps;
+        [DataMember] public bool ReplaceAll; // yukleme tum hesaplarin kisitlamalarini degistirir
 
         public static Response Fail(string err) { return new Response { Ok = false, Error = err }; }
         public static Response Success() { return new Response { Ok = true }; }

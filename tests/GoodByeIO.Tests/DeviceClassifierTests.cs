@@ -53,3 +53,22 @@ public class DeviceClassifierTests
         bool isHid; Assert.Null(DeviceClassifier.Classify("HIDClass", @"BTHENUM\kbd", out isHid)); Assert.True(isHid);
     }
 }
+
+public class RemovableVolumeTests
+{
+    [Xunit.Theory]
+    [Xunit.InlineData(@"SWD\WPDBUSENUM\_??_USBSTOR#DISK&VEN_VENDORCO&PROD_PRODUCTCODE#1&0#{53F56307-B6BF-11D0-94F2-00A0C91EFB8B}")]
+    [Xunit.InlineData(@"SWD\WPDBUSENUM\{8F9C1A2B-0000-11F0-9A3C-080027000000}#0000000000100000")]
+    public void MemoryStickVolume_IsNotAPhone(string id)
+    {
+        bool hid;
+        Xunit.Assert.Null(GoodByeIO.Core.DeviceClassifier.Classify("WPD", id, out hid));
+    }
+
+    [Xunit.Fact]
+    public void RealPhone_IsStillAPhone()
+    {
+        bool hid;
+        Xunit.Assert.Equal(GoodByeIO.Core.Category.Phones, GoodByeIO.Core.DeviceClassifier.Classify("WPD", @"USB\VID_18D1&PID_4EE1\ABC123", out hid));
+    }
+}

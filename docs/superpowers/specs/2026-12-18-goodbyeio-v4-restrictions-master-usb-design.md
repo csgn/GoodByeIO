@@ -8,7 +8,7 @@ Sahip birden çok bilgisayarını başkasına emanet ederken her hesabın neye e
 - Program engeli: servis süreç izler (`Core/AppGuard`). AppLocker reddedildi (yanlış kural oturumu bozar, test zor).
 - Klasör/disk: kullanıcı SID'ine NTFS deny (`Core/FolderPlan`, `Service/RestrictionEnforcer`), kayıtlı ve geri alınır.
 - Aygıtlar makine genelidir: aktif konsol kullanıcısının profili uygulanır.
-- Master USB: config + anahtar + exe + kur.bat. Windows parolaları yazılmaz; eksik hesabın parolası yüklerken sorulur.
+- Master USB: config + anahtar + exe + .goodbyeio/install.bat. Windows parolaları yazılmaz; eksik hesabın parolası yüklerken sorulur.
 
 ## Sınırlar
 Store uygulamaları kapsam dışı; engelli program bir an görünebilir; yönetici/Güvenli Mod atlatabilir.

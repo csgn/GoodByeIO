@@ -13,7 +13,8 @@ namespace GoodByeIO.Core
             if (isHid) return null;
             if (Eq(pnpClass, "DiskDrive") && Pre(instanceId, @"USBSTOR\")) return Category.UsbStorage;
             if (Eq(pnpClass, "CDROM")) return Category.CdDvd;
-            if (Eq(pnpClass, "WPD")) return Category.Phones;
+            // Windows her cikarilabilir bellek bolumu icin de bir WPD kaydi acar (SWD\WPDBUSENUM); onlar telefon degildir.
+            if (Eq(pnpClass, "WPD")) return Pre(instanceId, @"SWD\WPDBUSENUM\") ? (Category?)null : Category.Phones;
             if ((Eq(pnpClass, "Printer") || Eq(pnpClass, "PrintQueue")) && (Pre(instanceId, @"USB\") || Pre(instanceId, @"USBPRINT\")))
                 return Category.Printers;
             if (Eq(pnpClass, "Net")) return Category.Network;

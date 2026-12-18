@@ -79,7 +79,12 @@ namespace GoodByeIO.Service
                 if (File.Exists(dst))
                 {
                     var old = dst + ".old";
-                    if (File.Exists(old)) File.Delete(old);
+                    if (File.Exists(old))
+                    {
+                        // Onceki surumu hala calistiran bir tepsi varsa dosya silinemez; kenara alinir.
+                        try { File.Delete(old); }
+                        catch (Exception) { File.Move(old, old + "-" + Guid.NewGuid().ToString("N")); }
+                    }
                     File.Move(dst, old);
                 }
                 File.Copy(src, dst);
@@ -97,22 +102,6 @@ namespace GoodByeIO.Service
             }
         }
 
-        // Tum oturumlardaki tepsiler kapatilir; yeni servis onlari yeni surumle yeniden acar.
-        static void CloseTrays(string installedExe, Logger log)
-        {
-            foreach (var p in Process.GetProcessesByName("GoodByeIO"))
-                using (p)
-                {
-                    try
-                    {
-                        if (p.Id == Process.GetCurrentProcess().Id) continue;
-                        if (!string.Equals(p.MainModule.FileName, installedExe, StringComparison.OrdinalIgnoreCase)) continue;
-                        p.Kill(); p.WaitForExit(5000);
-                    }
-                    catch (Exception ex) { log.Warn("Update: tray close failed: " + ex.Message); }
-                }
-        }
-
         /// <summary>--apply-update: servisi durdurur, dosyalari degistirir, baslatir; acilmazsa eski surume doner.</summary>
         public static int ApplyUpdate(string installDir)
         {
@@ -122,7 +111,6 @@ namespace GoodByeIO.Service
                 var srcDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName);
                 Installer.StopAndWait();
                 if (Installer.IsRunning()) { log.Error("Update aborted: the service did not stop."); return 3; }
-                CloseTrays(Path.Combine(installDir, ExeName), log);
                 try
                 {
                     Swap(srcDir, installDir);

@@ -185,7 +185,8 @@ namespace GoodByeIO.UI
         public override bool Authenticated { get { return true; } }
         readonly DropDown _drives = new DropDown();
         readonly Label _msg;
-        readonly FlatButton _prepare, _remove, _refresh, _master;
+        readonly FlatButton _remove, _refresh, _master, _removeMaster;
+        bool _keyConfigured;
         DriveDto[] _list = new DriveDto[0];
 
         public UsbKeyPage()
@@ -196,66 +197,72 @@ namespace GoodByeIO.UI
             AddText(Strings.T("usb.select"), 9f, true, null, 6);
             Add(_drives, 8);
             _refresh = Add(new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("usb.refresh"), Icon = Glyph.Refresh }, 8);
-            _prepare = Add(new FlatButton { Text = Strings.T("usb.prepare"), Icon = Glyph.Key, Height = 42 }, 8);
-            _master = Add(new FlatButton { Kind = ButtonKind.Secondary, Text = Strings.T("usb.master"), Icon = Glyph.Usb, Height = 42 }, 4);
+            _master = Add(new FlatButton { Text = Strings.T("usb.master"), Icon = Glyph.Usb, Height = 42 }, 4);
             AddText(Strings.T("usb.master.text"), 8.5f, false, Theme.Muted, 8);
+            _removeMaster = Add(new FlatButton { Kind = ButtonKind.Danger, Text = Strings.T("usb.master.remove"), Icon = Glyph.Delete, Visible = false }, 8);
             _remove = Add(new FlatButton { Kind = ButtonKind.Ghost, Text = Strings.T("usb.remove"), Visible = false }, 8);
             _msg = AddError(); _msg.Height = 40;
-            _refresh.Click += (s, e) => Load();
-            _prepare.Click += async (s, e) =>
+            _refresh.Click += async (s, e) => await Load();
+            _master.Click += (s, e) =>
             {
                 if (_drives.SelectedIndex < 0 || _drives.SelectedIndex >= _list.Length) return;
-                _prepare.Enabled = false;
-                var r = await Svc.CallAsync(new Request { Cmd = Cmd.PrepareKey, Drive = _list[_drives.SelectedIndex].Letter });
-                if (IsDisposed || Shell.HandleAuthError(r)) return;
-                _prepare.Enabled = true;
-                Show(r.Ok ? Strings.T("usb.done") : Svc.ErrorText(r), r.Ok);
-                if (r.Ok) _remove.Visible = true;
+                Shell.Navigate(new MasterWizardPage(_list[_drives.SelectedIndex].Letter));
             };
-            _master.Click += async (s, e) =>
+            _removeMaster.Click += async (s, e) =>
             {
                 if (_drives.SelectedIndex < 0 || _drives.SelectedIndex >= _list.Length) return;
-                _master.Enabled = false;
-                Show(Strings.T("usb.master.writing"), true);
-                var r = await Svc.CallAsync(new Request { Cmd = Cmd.CreateMaster, Drive = _list[_drives.SelectedIndex].Letter });
+                var letter = _list[_drives.SelectedIndex].Letter;
+                if (MessageBox.Show(Shell, Strings.T("usb.master.remove.confirm", letter), "GoodByeIO", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                var r = await Svc.CallAsync(new Request { Cmd = Cmd.RemoveMaster, Drive = letter });
                 if (IsDisposed || Shell.HandleAuthError(r)) return;
-                _master.Enabled = true;
-                Show(r.Ok ? Strings.T("usb.master.done") : Svc.ErrorText(r), r.Ok);
-                if (r.Ok) _remove.Visible = true;
+                if (!r.Ok) { Show(Svc.ErrorText(r), false); return; }
+                await Reload(Strings.T("usb.master.removed"));
             };
+            _drives.SelectedIndexChanged += (s, e) => ShowRemoveMaster();
             _remove.Click += async (s, e) =>
             {
                 var r = await Svc.CallAsync(new Request { Cmd = Cmd.RemoveKey });
                 if (IsDisposed || Shell.HandleAuthError(r)) return;
                 Show(r.Ok ? Strings.T("usb.removed") : Svc.ErrorText(r), r.Ok);
-                if (r.Ok) _remove.Visible = false;
+                if (r.Ok) { _keyConfigured = false; _remove.Visible = false; }
             };
         }
 
         void Show(string text, bool ok) { _msg.ForeColor = ok ? Theme.Success : Theme.Danger; _msg.Text = text; }
 
-        public override void OnShown() { Load(); }
-        public override void OnDevicesChanged() { Load(); }
+        public override async void OnShown() { await Load(); }
+        public override async void OnDevicesChanged() { await Load(); }
 
-        async void Load()
+        void ShowRemoveMaster()
+        {
+            _removeMaster.Visible = _drives.SelectedIndex >= 0 && _drives.SelectedIndex < _list.Length && _list[_drives.SelectedIndex].HasMaster;
+            // Kayip/baska bir bellekteki anahtari bellek olmadan da iptal edebilmek icin.
+            _remove.Visible = _keyConfigured && !_removeMaster.Visible;
+        }
+
+        async Task Reload(string message) { await Load(); if (!IsDisposed) Show(message, true); }
+
+        async Task Load()
         {
             var st = await Svc.CallAsync(new Request { Cmd = Cmd.Status });
             if (IsDisposed) return;
-            _remove.Visible = st.Ok && st.Status.UsbKeyConfigured;
+            _keyConfigured = st.Ok && st.Status.UsbKeyConfigured;
+            ShowRemoveMaster();
             var r = await Svc.CallAsync(new Request { Cmd = Cmd.Drives });
             if (IsDisposed || Shell.HandleAuthError(r)) return;
             _drives.ClearItems();
             if (!r.Ok)
             {
                 _list = new DriveDto[0];
-                _prepare.Enabled = _master.Enabled = false;
+                _master.Enabled = false;
                 Show(Svc.ErrorText(r), false);
                 return;
             }
             _list = r.Drives ?? new DriveDto[0];
             foreach (var d in _list) _drives.Items.Add(d.Letter + "  " + (string.IsNullOrEmpty(d.Label) ? "USB" : d.Label) + "  (" + d.Size + ")");
             if (_list.Length > 0) { _drives.SelectedIndex = 0; _msg.Text = ""; } else Show(Strings.T("usb.none"), false);
-            _prepare.Enabled = _master.Enabled = _list.Length > 0;
+            _master.Enabled = _list.Length > 0;
+            ShowRemoveMaster();
         }
     }
 

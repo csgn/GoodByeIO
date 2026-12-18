@@ -100,8 +100,10 @@ namespace GoodByeIO.UI
                 bool staged = stagedDevices.Contains(d.Id);
                 bool changed = staged != savedDevices.Contains(d.Id);
                 var name = new TextLabel(d.Name ?? d.Id, 9.5f) { Location = new Point(6, 5), Size = new Size(row.Width - 80, 20), AutoEllipsis = true };
-                string state = groupOn ? Strings.T("home.bygroup") : staged ? Strings.T("home.device.blocked") : Strings.T("home.device.allowed");
-                var st = new TextLabel(state, 8.5f, false, changed ? Theme.Warning : groupOn || staged ? Theme.Danger : Theme.Success) { Location = new Point(6, 24), Size = new Size(row.Width - 80, 18) };
+                // Koruma kapaliyken "engelli" degil "engellenecek" yazilir.
+                string state = groupOn ? Strings.T(active ? "home.bygroup" : "home.bygroup.off")
+                    : staged ? Strings.T(active ? "home.device.blocked" : "home.device.blocked.off") : Strings.T("home.device.allowed");
+                var st = new TextLabel(state, 8.5f, false, changed ? Theme.Warning : groupOn || staged ? (active ? Theme.Danger : Theme.Muted) : Theme.Success) { Location = new Point(6, 24), Size = new Size(row.Width - 80, 18) };
                 var tip = new ToolTip(); tip.SetToolTip(name, d.Id);
                 if (GoodByeIO.Core.Rules.ClassBlock(Category))
                 {
@@ -135,9 +137,13 @@ namespace GoodByeIO.UI
     /// <summary>Yonetici ana sayfasi: koruma anahtari, kullanici secici ve secilen kullanicinin kisitlamalari.</summary>
     public class HomePage : Page
     {
-        class Target
+        class Target : IAvatarItem
         {
-            public string Sid, Name;
+            public string Sid, Name, Note;
+            public bool Everyone;
+            public string Title { get { return Name; } }
+            public string Subtitle { get { return Note; } }
+            public string Initial { get { return Everyone ? null : Avatar.InitialOf(Name); } }
             public override string ToString() { return Name; }
         }
 
@@ -146,7 +152,7 @@ namespace GoodByeIO.UI
         readonly HeroToggle _hero = new HeroToggle();
         readonly DropDown _user = new DropDown();
         readonly FlowLayoutPanel _list = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background };
-        readonly Panel _top = new Panel { Height = 222, BackColor = Theme.Background };
+        readonly Panel _top = new Panel { Height = 242, BackColor = Theme.Background };
         readonly Panel _pending = new Panel { Height = 68, BackColor = Theme.Header, Visible = false };
         readonly Label _pendingText = new Label();
         readonly Dictionary<Category, GroupCard> _cards = new Dictionary<Category, GroupCard>();
@@ -165,7 +171,7 @@ namespace GoodByeIO.UI
             _hero.Location = new Point(Pad, 16);
             _hero.Click += (s, e) => ToggleProtection();
             var who = new TextLabel(Strings.T("home.user"), 9f, true) { Location = new Point(Pad, 148), Size = new Size(ContentWidth, 20) };
-            _user.SetBounds(Pad, 170, ContentWidth, 42);
+            _user.SetBounds(Pad, 170, ContentWidth, 62);
             _user.SelectedIndexChanged += (s, e) =>
             {
                 if (_binding) return;
@@ -239,9 +245,9 @@ namespace GoodByeIO.UI
             if (IsDisposed || Shell.HandleAuthError(users)) return;
             _binding = true;
             _user.ClearItems();
-            _user.Items.Add(new Target { Sid = "default", Name = Strings.T("home.user.default") });
+            _user.Items.Add(new Target { Sid = "default", Everyone = true, Name = Strings.T("home.user.default"), Note = Strings.T("home.user.default.sub") });
             foreach (var u in (users.Users ?? new UserDto[0]).Where(u => u.Role != "Admin" && !u.Disabled))
-                _user.Items.Add(new Target { Sid = u.Sid, Name = u.Name });
+                _user.Items.Add(new Target { Sid = u.Sid, Name = u.Name, Note = Strings.T("role." + u.Role) });
             var current = _user.Items.Cast<Target>().FirstOrDefault(t => t.Sid == _sid) ?? (Target)_user.Items[0];
             _sid = current.Sid; _user.SelectedItem = current;
             _binding = false;

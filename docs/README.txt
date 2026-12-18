@@ -1,5 +1,20 @@
-GoodByeIO 4.3.1
+GoodByeIO 4.4.0
 ===============
+
+v4.4
+  - "Anahtar oluştur" ayrı bir işlem değil: Master USB oluşturunca anahtar da oluşur (Ayarlar > Master USB).
+  - Master USB takılınca artık kendiliğinden bir şey yapılmaz: masaüstünde ve giriş ekranında ne yapmak
+    istediğiniz sorulur.
+  - Güncellemeden sonra tepsi simgesinin kaybolması düzeltildi.
+  - Master USB sihirbazı: tüm hesaplar, yalnızca varsayılan ayar ya da bir hesabın ayarını kopyala.
+  - Master USB ayarları parolanızla şifrelenir; anahtar dosyası o belleğe bağlı olarak şifrelenir.
+    "Master USB'yi kaldır" bellekteki GoodByeIO dosyalarını siler.
+  - USB bellek bölümleri artık "Telefonlar ve kameralar" altında görünmez.
+  - Koruma kapalıyken aygıtlarda "Engellenecek" yazar.
+  - Master USB dosyaları bellekte tek bir .goodbyeio klasöründe durur; kurulum betiği install.bat.
+    Daha önce oluşturduğunuz belleğin kökündeki eski dosyaları silip Master USB'yi yeniden oluşturun.
+  - Güncellemede pencere artık kapanmaz: "Güncelleniyor" ve ardından "Programı yeniden başlat" gösterilir.
+    Kısıtlı hesapların tepsisi sessizce yenilenir. (4.3.x'ten bu sürüme geçerken eski davranış görülür.)
 
 v4.3.1
   - USB bellekler artık listeleniyor (sürücü sorgusu her zaman hata veriyordu).
@@ -44,7 +59,7 @@ v4.0 — TR
     "Yeni / diğer hesaplar" ve her kullanıcı için seçimleri gözden geçirin.
   - Kısıtlı kullanıcı girişte şifresiz bilgi ekranı görür ve "Devam et" ile masaüstüne geçer.
   - Master USB: Ayarlar > USB kilit açma anahtarı > "Master USB oluştur". Diğer bilgisayarda
-    kur.bat çalıştırın. Bellek parola özetini taşır ve kilidi açar; anahtar gibi saklayın.
+    .goodbyeio klasöründeki install.bat dosyasını çalıştırın. Bellek parola özetini taşır ve kilidi açar; anahtar gibi saklayın.
     Korumanın açık olduğu bir bilgisayara takılırsa korumayı kapatır ve parolayı sıfırlar.
 
 v4.0 — EN
@@ -52,7 +67,7 @@ v4.0 — EN
   - Per user: device groups, allowed programs, allowed folders, hidden disks, command line and
     system tools (off by default). The default profile blocks all device groups, network and audio included.
   - Restricted users see an information screen at sign-in and continue without a password.
-  - Master USB: unlock key + installer + settings; run kur.bat on the other PC.
+  - Master USB: unlock key + installer + settings; run .goodbyeio\install.bat on the other PC.
 
 Known limits (v4) / Bilinen sınırlar
   - Yasak program bir an görünüp kapanabilir; Microsoft Store uygulamaları program listesinde

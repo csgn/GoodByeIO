@@ -7,6 +7,40 @@ using System.Windows.Forms;
 
 namespace GoodByeIO.UI
 {
+    /// <summary>Acilir listede avatar ve alt yaziyla gosterilen oge.</summary>
+    public interface IAvatarItem
+    {
+        string Title { get; }
+        string Subtitle { get; }
+        /// <summary>Avatardaki harf; null ise "kisiler" simgesi cizilir.</summary>
+        string Initial { get; }
+    }
+
+    public static class Avatar
+    {
+        static readonly Color[] Colors =
+        {
+            Color.FromArgb(37, 99, 235), Color.FromArgb(124, 58, 237), Color.FromArgb(13, 148, 136),
+            Color.FromArgb(217, 119, 6), Color.FromArgb(219, 39, 119), Color.FromArgb(22, 163, 74)
+        };
+
+        public static string InitialOf(string name)
+        {
+            return string.IsNullOrWhiteSpace(name) ? "?" : name.Trim().Substring(0, 1).ToUpper(System.Globalization.CultureInfo.CurrentCulture);
+        }
+
+        /// <summary>Ayni ad her zaman ayni rengi alir.</summary>
+        public static void Draw(Graphics g, RectangleF r, IAvatarItem item)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var color = item.Initial == null ? Theme.Off : Colors[item.Title.Sum(c => (int)c) % Colors.Length];
+            using (var b = new SolidBrush(color)) g.FillEllipse(b, r);
+            if (item.Initial == null) { Theme.DrawGlyph(g, Glyph.User, r, Color.White, r.Height * 0.33f); return; }
+            using (var f = Theme.Ui(r.Height * 0.32f, true))
+                TextRenderer.DrawText(g, item.Initial, f, Rectangle.Round(r), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+    }
+
     public class ListEntry
     {
         public string Title, Sub;
@@ -15,6 +49,7 @@ namespace GoodByeIO.UI
         public Func<Image> LoadImage;
         public bool Checked;
         public object Tag;
+        public IAvatarItem Person;
         Image _image; bool _tried;
 
         public Image Image
@@ -151,6 +186,7 @@ namespace GoodByeIO.UI
             var fill = item.Checked ? Color.FromArgb(239, 246, 255) : hot ? Color.FromArgb(241, 245, 249) : Theme.Surface;
             Theme.FillRounded(g, box, 8, fill, Color.Transparent);
             int x = r.X + 14;
+            if (item.Person != null) { Avatar.Draw(g, new RectangleF(x - 2, r.Y + (r.Height - 36) / 2f, 36, 36), item.Person); x += 46; }
             if (Multi)
             {
                 if (item.Image != null) g.DrawImage(item.Image, new Rectangle(x, r.Y + (r.Height - 28) / 2, 28, 28));
@@ -163,7 +199,12 @@ namespace GoodByeIO.UI
             }
             int right = r.Right - 44;
             var flags = TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
-            if (string.IsNullOrEmpty(item.Sub))
+            if (item.Person != null)
+            {
+                TextRenderer.DrawText(g, item.Title, title, new Rectangle(x, r.Y + 8, right - x, 20), Theme.Text, flags);
+                TextRenderer.DrawText(g, item.Sub, sub, new Rectangle(x, r.Y + 28, right - x, 18), Theme.Muted, flags);
+            }
+            else if (string.IsNullOrEmpty(item.Sub))
                 TextRenderer.DrawText(g, item.Title, title, new Rectangle(x, r.Y, right - x, r.Height), Theme.Text, flags | TextFormatFlags.VerticalCenter);
             else
             {
@@ -227,9 +268,11 @@ namespace GoodByeIO.UI
         /// <summary>Acilir listenin icerigi (test ve cizim icin ayri).</summary>
         public PickList BuildList()
         {
-            var list = new PickList { Multi = false, RowH = 40 };
+            bool people = Items.Count > 0 && Items[0] is IAvatarItem;
+            var list = new PickList { Multi = false, RowH = people ? 54 : 40 };
             list.Size = new Size(Math.Max(Width, 160) - 2, Math.Min(Items.Count, 7) * list.RowH);
-            list.SetItems(Items.Select((x, i) => new ListEntry { Title = x.ToString(), Checked = i == _index, Tag = i }));
+            list.SetItems(Items.Select((x, i) => new ListEntry { Title = x.ToString(), Checked = i == _index, Tag = i, Person = x as IAvatarItem,
+                Sub = x is IAvatarItem ? ((IAvatarItem)x).Subtitle : null }));
             return list;
         }
 
@@ -256,6 +299,18 @@ namespace GoodByeIO.UI
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Theme.FillRounded(g, r, 8, Hover && Enabled ? Color.FromArgb(248, 250, 252) : Theme.Surface, Focused ? Theme.Accent : Theme.Border);
+            var person = SelectedItem as IAvatarItem;
+            if (person != null)
+            {
+                Avatar.Draw(g, new RectangleF(12, (Height - 40) / 2f, 40, 40), person);
+                var flags = TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+                using (var f = Theme.Ui(10.5f, true))
+                    TextRenderer.DrawText(g, person.Title, f, new Rectangle(62, Height / 2 - 20, Width - 100, 22), Theme.Text, flags);
+                using (var f = Theme.Ui(8.5f))
+                    TextRenderer.DrawText(g, person.Subtitle, f, new Rectangle(62, Height / 2 + 3, Width - 100, 18), Theme.Muted, flags);
+                Theme.DrawGlyph(g, Glyph.ChevronDown, new RectangleF(Width - 34, 0, 24, Height), Theme.Muted, 9f);
+                return;
+            }
             using (var f = Theme.Ui(Width < 160 ? 9f : 10f, true))
                 TextRenderer.DrawText(g, SelectedItem == null ? "" : SelectedItem.ToString(), f, new Rectangle(12, 0, Width - 40, Height),
                     Enabled ? Theme.Text : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);

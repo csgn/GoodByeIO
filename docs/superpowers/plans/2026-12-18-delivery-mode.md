@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# (LangVersion latest), .NET Framework 4.8, WinForms, SDK-style csproj (SDK 10 kurulu, net48 targeting pack kurulu), xUnit.
 
-**Spec:** `docs/superpowers/specs/2026-12-18-teslim-modu-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-18-delivery-mode-design.md`
 
 ## Global Constraints
 
