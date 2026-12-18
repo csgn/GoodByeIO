@@ -97,7 +97,7 @@ namespace GoodByeIO.UI
                 btn.Enabled = true;
                 if (!r.Ok) { err.Text = Svc.ErrorText(r); return; }
                 Svc.Token = r.Token;
-                Shell.Reset(new RecoveryKeyPage(r.RecoveryKey, () => Shell.Reset(new HomePage())));
+                Shell.Reset(new RecoveryKeyPage(r.RecoveryKey, () => Shell.Reset(new UsersPage(true))));
             };
             btn.Click += (s, e) => submit();
             b.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; submit(); } };

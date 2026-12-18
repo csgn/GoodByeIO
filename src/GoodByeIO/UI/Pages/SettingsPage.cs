@@ -108,6 +108,9 @@ namespace GoodByeIO.UI
             startup.CheckedChanged += (s, e) => save();
             tamper.CheckedChanged += (s, e) => save();
 
+            Section("settings.users");
+            Row(new SettingRow(Glyph.User, Strings.T("users.title"), Strings.T("users.sub"), null, RowW, () => Shell.Navigate(new UsersPage())));
+
             Section("settings.security");
             Row(new SettingRow(Glyph.Key, Strings.T("settings.changepw"), null, null, RowW, () => Shell.Navigate(new ChangePasswordPage())));
             Row(new SettingRow(Glyph.Refresh, Strings.T("settings.regen"), null, null, RowW, RegenRecovery));
