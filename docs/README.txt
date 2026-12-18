@@ -1,5 +1,8 @@
-GoodByeIO 4.8.0
+GoodByeIO 4.8.1
 ===============
+
+v4.8.1
+  - Kaldırdıktan sonra yeniden kurulum, başka bir hesapta açık kalan tepsi yüzünden başarısız olmaz.
 
 v4.8.0
   - Yeni kısıtlama ekranı: Aygıtlar / Programlar / Dosyalar sekmeleri; anahtar açık = hesap kullanabilir.

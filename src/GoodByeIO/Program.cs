@@ -24,7 +24,8 @@ namespace GoodByeIO
                     return 0;
                 case "--install":
                     if (!Agreement.Accepted(args)) return 2; // refuse to install unless the agreement was accepted
-                    try { return Installer.Install(); } catch { return 1; }
+                    try { return Installer.Install(); }
+                    catch (Exception ex) { new Logger(GoodByeService.LogPath).Error("Install failed: " + ex.Message); return 1; }
                 case "--start-service":
                     try { return Installer.StartService(); } catch { return 1; }
                 case "--uninstall":

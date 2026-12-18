@@ -37,9 +37,10 @@ namespace GoodByeIO.Service
             Directory.CreateDirectory(InstallDir);
             if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase))
             {
-                File.Copy(self, InstalledExe, true);
+                StopTraysInOtherSessions();
+                ReplaceFile(self, InstalledExe);
                 var cfg = self + ".config";
-                if (File.Exists(cfg)) File.Copy(cfg, InstalledExe + ".config", true);
+                if (File.Exists(cfg)) ReplaceFile(cfg, InstalledExe + ".config");
             }
             if (!IsInstalled())
             {
@@ -52,6 +53,38 @@ namespace GoodByeIO.Service
             Sc("start " + ServiceSecurity.ServiceName);
             for (int i = 0; i < 20 && !IsRunning(); i++) Thread.Sleep(500);
             return IsRunning() ? 0 : 2;
+        }
+
+        /// <summary>Puts a new file in place even if the old one is still in use: a running exe can only be renamed.</summary>
+        public static void ReplaceFile(string source, string target)
+        {
+            if (File.Exists(target))
+            {
+                var old = target + ".old-" + Guid.NewGuid().ToString("N");
+                File.Move(target, old);
+                File.Copy(source, target);
+                try { File.Delete(old); } catch (Exception) { } // still running: removed with the folder later
+            }
+            else File.Copy(source, target);
+        }
+
+        // A tray left running in another signed-in account keeps the installed exe locked. The one in this session
+        // is waiting for us and closes by itself.
+        static void StopTraysInOtherSessions()
+        {
+            int own;
+            using (var self = Process.GetCurrentProcess()) own = self.SessionId;
+            foreach (var p in Process.GetProcessesByName("GoodByeIO"))
+                using (p)
+                {
+                    try
+                    {
+                        if (p.SessionId == 0 || p.SessionId == own || !Core.TrayInstance.IsInstalledCopy(Native.Win32.ProcessPath(p.Id), InstallDir)) continue;
+                        p.Kill();
+                        p.WaitForExit(5000);
+                    }
+                    catch (Exception) { } // exited meanwhile
+                }
         }
 
         public static void StopAndWait()
@@ -74,6 +107,7 @@ namespace GoodByeIO.Service
             for (int i = 0; i < 40 && IsRunning(); i++) Thread.Sleep(500);
             if (IsRunning()) return 3; // the service did not agree (protection is on)
             int rc = Sc("delete " + ServiceSecurity.ServiceName);
+            StopTraysInOtherSessions();
             try
             {
                 using (var b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
