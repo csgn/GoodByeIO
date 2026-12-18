@@ -29,7 +29,8 @@ Bugün parola rolsüz: parolayı bilen tam yetki alır. Sahibi, PC'yi kullanan d
 - `Setup` komutu çağıranın SID'ini **admin** yazar (sahibi tohumlar).
 
 ### Kilit davranışı (role göre)
-`SessionManager.OnLogon`: oturumu kilitle eğer `StartWithWindows` **veya** (`role==blocked && Active`).
+**(Değişiklik 1 — hata düzeltmesi)** Kilit **yalnızca koruma aktifken** gelir: `LockRequired => Active`. "Windows ile başlat" bundan sonra sadece tepsinin pasifken de otomatik açılmasını kontrol eder (kilidi tetiklemez). Koruma aktifken servis kilit için tepsiyi her halükârda başlatır.
+`SessionManager.OnLogon`: oturumu kilitle eğer `Active` (her rol; blocked parolasız).
 - Kilit ekranı rolü `Status.Role`'dan okur:
   - `blocked`: parola alanı ve "parolamı unuttum" YOK; sadece kapat/yeniden başlat + "Bu bilgisayar yönetiliyor" mesajı.
   - `viewer`: parola alanı VAR, "parolamı unuttum" YOK (kurtarma = parolayı sıfırlamak, adminlik; viewer'a kapalı).
@@ -52,6 +53,28 @@ Rol kontrolü sadece UI'da değil **serviste**. Yazma komutları (`Activate`, `D
 - Parola belirlendikten sonra (sahibi=admin) **Kullanıcılar sayfası**: yerel hesapları listeler (`Win32_UserAccount WHERE LocalAccount=true`, ad + SID + devre dışı mı), her birine rol (Admin/Viewer/Blocked, varsayılan Blocked; sahibinin kendi hesabı Admin ve kilitli). Kaydet → `RoleStore`. Bu sayfa Ayarlar'dan da açılır (admin).
 - Yeni komutlar: `Users` (liste: ad, sid, rol), `SetRole` (sid, rol) — admin-only.
 
+## Admin Çıkış = servisi durdur (Değişiklik 2)
+Admin tepsiden **Çıkış** derse: "Koruma servisi durdurulacak, bilgisayar korumasız kalacak" uyarısı + parola onayı. Onayda yeni `StopService` komutu: admin+parola doğrular, koruma aktifse geri yükler (bloklar kalkar), pasif işaretler, DACL'i gevşetir, hem sertleştirme hem kilit politikalarını bırakır, sonra servisi durdurur; tepsi kapanır. Servis otomatik başlangıçlı olduğundan sonraki açılışta pasif olarak yeniden gelir. Yetkisiz roller Çıkış'ı zaten görmez.
+
+## Hesap oluşturma / silme (Değişiklik 3)
+Kullanıcılar sayfasında (admin), rol atamaya ek olarak:
+- **Yeni hesap oluştur:** ad + parola + rol. Servis arka planda yerel hesabı açar (`net user <ad> <parola> /add`, gerekli ise gruba ekler) ve rolünü yazar. Oluşturduğu SID'leri `HKLM\SOFTWARE\GoodByeIO\Managed` altında işaretler.
+- **Sil:** yalnızca **GoodByeIO'nun oluşturduğu** (Managed'daki) hesaplar silinebilir — `net user <ad> /delete` + profil klasörü ve `Win32_UserProfile` kaydı kaldırılır (veri kalıcı olmaz). Sahibinin mevcut hesapları **silinemez**, onlara yalnızca rol atanır (yanlışlıkla gerçek hesap silinmesini önlemek için — benim kararım).
+- Yeni komutlar: `CreateUser(name, password, role)`, `DeleteUser(sid)` — admin-only; parola onayı ister. Parolalar düz metin olarak saklanmaz (Windows hesabına verilir, bizde tutulmaz).
+
+## Yeni aygıt grupları (Değişiklik 4)
+`Category` büyür: UsbStorage, CdDvd, Phones, Printers, **Network, Bluetooth, Camera, Audio**. Mekanizmalar mevcut motora eklenir; HID (klavye/fare) hiçbirinde engellenmez.
+
+Yeni **sınıf-engeli (ClassBlock)** yeteneği: bir kategori, o sınıftaki **tüm mevcut ve sonradan takılacak** aygıtları devre dışı bırakır. Motor, `IDeviceControl.List()`'ten `DeviceInfo.Category`'ye göre eşleşen HID-olmayan aygıtları kapatır; kurcalama/aygıt-değişimi turunda yeni gelenleri de kapatır; geri yüklemede hepsini yeniden etkinleştirir (kayıt: `SOFTWARE\GoodByeIO\ClassDevices`, id→kategori). `DeviceClassifier` genişler: Net→Network, Bluetooth/BluetoothRadio→Bluetooth, Camera/Image→Camera.
+
+Kategori mekanizmaları:
+- **Network (Ağ/İnternet):** ClassBlock(Net) — tüm ağ bağdaştırıcılarını (Ethernet/Wi-Fi/USB) kapatır. Yerel servis adaptöre bağlı değil (named pipe), etkilenmez.
+- **Bluetooth:** servis(`bthserv` durdur + Start=4) + ClassBlock(Bluetooth). **Uyarı:** Bluetooth klavye/fare kullanılıyorsa onlar da kesilir; grup kartında uyarı gösterilir.
+- **Camera:** reg(`SOFTWARE\Policies\Microsoft\Camera\AllowCamera=0`, dword) + ClassBlock(Camera/Image) — dahili ve USB kameralar.
+- **Audio (Ses: mikrofon + hoparlör):** servis(`Audiosrv` ve `AudioEndpointBuilder` durdur + Start=4). Mikrofon ve hoparlör birlikte susar (kullanıcı kararı).
+
+Birim testleri: `DeviceClassifier` yeni sınıflar; motor ClassBlock apply/enforce/restore (FakeDevices ile), `bthserv`/`Audiosrv` servis kuralları, camera dword kuralı.
+
 ## Güncelleyici
 Ayarlar → **Yazılım güncelleme** (admin) → zip seç → parola onayı → UAC. Akış (servis korumalı DACL yüzünden admin tek başına durduramaz, o yüzden servis devreye girer):
 1. UI `Update` komutu gönderir (admin + parola + zip yolu). Servis: parolayı doğrular, zip'i `%TEMP%\GoodByeIO-update\`'e açar, `GoodByeIO.exe` var mı doğrular, DACL'i gevşetir (`ServiceSecurity.Apply(false)`, `_relaxed=true`), oradaki **geçici kopyayı** `--apply-update "<installdir>"` ile SYSTEM olarak başlatır, OK döner. UI "güncelleniyor, servis yeniden başlayacak" gösterir ve eski tepsi çıkar.
@@ -66,6 +89,10 @@ Lisans özeti (taslak, onaya tabi): *GoodByeIO ücretsiz kullanılabilir. Kapal�
 
 ## Hedef dışı / sınırlar
 - Tam "öldürülemez" süreç yok (servis yeniden başlatır).
+- Bluetooth engeli BT klavye/fareyi de keser (uyarı gösterilir).
+- Mikrofon ve hoparlör ayrı ayrı değil, tek "Ses" grubuyla kesilir (kullanıcı kararı).
+- Ağ engeli tüm adaptörleri kapatır (yerel ağ dahil).
+- Hesap silme yalnızca GoodByeIO'nun oluşturduğu hesaplara uygulanır.
 - Güncelleyici ve roller Güvenli Mod'da aşılabilir (kabul edildi).
 - Alan (domain) hesapları: SID yine çalışır ama kurulum listesi yerel hesapları gösterir; domain kullanıcıları "atanmamış = blocked" olur.
 
