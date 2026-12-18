@@ -214,3 +214,37 @@ public class MasterUsbTests
         Assert.True(b.Call(new Request { Cmd = Cmd.ImportConfig, Name = config, Password = "other" }).Ok);
     }
 }
+
+public class ScreenshotAndSystemDriveTests
+{
+    static readonly AppGuard.Env Env = new AppGuard.Env { WindowsDir = @"C:\Windows", ProgramDirs = new[] { @"C:\Program Files" }, Self = "self.exe" };
+    const string Snip = @"C:\Program Files\WindowsApps\Microsoft.ScreenSketch_11\SnippingTool\SnippingTool.exe";
+
+    [Fact]
+    public void ScreenshotBlock_KillsStoreSnippingTool_EvenWithoutAppList()
+    {
+        var blocked = new Profile(new[] { Category.Screenshot }, null);
+        var none = new string[0];
+        Assert.True(AppGuard.ShouldKill(Snip, blocked, none, Env));
+        Assert.True(AppGuard.ShouldKill(@"C:\Windows\SystemApps\x\ScreenClippingHost.exe", blocked, none, Env));
+        Assert.False(AppGuard.ShouldKill(Snip, new Profile(null, null), none, Env));
+    }
+
+    [Fact]
+    public void FolderRestriction_AlsoBlocksBrowsingSystemDrive()
+    {
+        int hide, noView;
+        FolderPlan.DriveMasks(new Profile(null, null, null, new[] { @"C:\Users\a\Desktop" }), 'C', out hide, out noView);
+        Assert.Equal(4, hide); Assert.Equal(4, noView);
+    }
+
+    [Fact]
+    public void DriveMasks_HiddenDisks_AndNothingWhenUnrestricted()
+    {
+        int hide, noView;
+        FolderPlan.DriveMasks(new Profile(null, null, drives: new[] { "C", "D" }), 'C', out hide, out noView);
+        Assert.Equal(12, hide); Assert.Equal(12, noView);
+        FolderPlan.DriveMasks(new Profile(null, null), 'C', out hide, out noView);
+        Assert.Equal(0, hide); Assert.Equal(0, noView);
+    }
+}

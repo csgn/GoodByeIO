@@ -29,6 +29,8 @@ namespace GoodByeIO.Service
         readonly ManualResetEvent _stop = new ManualResetEvent(false);
         readonly Dictionary<string, DateTime> _logged = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         readonly AppGuard.Env _env;
+        // Tani icin: her oturumun durumu yalnizca degistiginde log'a yazilir.
+        readonly Dictionary<int, string> _state = new Dictionary<int, string>();
 
         public RestrictionEnforcer(ConfigStore store, ProfileStore profiles, RoleStore roles, IUserManager users, IRegistry reg,
             AppCatalogScanner catalog, Logger log, Action<string> violation, string selfExe)
@@ -42,6 +44,10 @@ namespace GoodByeIO.Service
                 Self = selfExe
             };
         }
+
+        /// <summary>Oturumun kullanicisi ve taranacak surecler (testte daraltilir).</summary>
+        public Func<int, string> SessionSid = s => Win32.SessionUserSid((uint)s);
+        public Func<IEnumerable<Process>> Processes = Process.GetProcesses;
 
         public void Start() { new Thread(Run) { IsBackground = true, Name = "app-guard" }.Start(); }
         public void Stop() { _stop.Set(); }
@@ -64,16 +70,40 @@ namespace GoodByeIO.Service
         {
             while (!_stop.WaitOne(500))
             {
-                try { if (_store.Current.Active) GuardProcesses(); }
+                try
+                {
+                    if (_store.Current.Active) GuardProcesses();
+                    else Note(0, "Protection is off: no restrictions are applied.");
+                }
                 catch (Exception ex) { _log.Error("App guard failed: " + ex.Message); }
             }
         }
 
-        void GuardProcesses()
+        void Note(int session, string state)
+        {
+            string last;
+            if (_state.TryGetValue(session, out last) && last == state) return;
+            _state[session] = state;
+            _log.Info(state);
+            if (session != 0) _state.Remove(0);
+        }
+
+        Profile SessionProfile(int session)
+        {
+            var sid = SessionSid(session);
+            if (sid == null) { Note(session, "Session " + session + ": no signed-in user found."); return null; }
+            if (!IsRestricted(sid)) { Note(session, "Session " + session + " (" + sid + "): administrator, not restricted."); return null; }
+            var p = Expanded(sid);
+            Note(session, "Session " + session + " (" + sid + "): restricted. Command line " + (p.AllowShell ? "allowed" : "blocked")
+                + ", programs " + (p.Apps.Count == 0 ? "all" : p.Apps.Count.ToString()) + ".");
+            return p;
+        }
+
+        public void GuardProcesses()
         {
             var bySession = new Dictionary<int, Profile>();
             ICollection<string> catalog = null;
-            foreach (var proc in Process.GetProcesses())
+            foreach (var proc in Processes())
                 using (proc)
                 {
                     try
@@ -81,11 +111,7 @@ namespace GoodByeIO.Service
                         int session = proc.SessionId;
                         if (session == 0) continue;
                         Profile p;
-                        if (!bySession.TryGetValue(session, out p))
-                        {
-                            var sid = Win32.SessionUserSid((uint)session);
-                            bySession[session] = p = IsRestricted(sid) ? Expanded(sid) : null;
-                        }
+                        if (!bySession.TryGetValue(session, out p)) bySession[session] = p = SessionProfile(session);
                         if (p == null) continue;
                         var path = Win32.ProcessPath(proc.Id);
                         if (catalog == null) catalog = _catalog.Paths();
@@ -99,7 +125,8 @@ namespace GoodByeIO.Service
                             if (_violation != null) _violation("app");
                         }
                     }
-                    catch { } // surec bu arada kapanmis olabilir
+                    catch (InvalidOperationException) { } // surec bu arada kapanmis
+                    catch (Exception ex) { Note(-1, "App guard could not check a process: " + ex.Message); }
                 }
         }
 
@@ -196,15 +223,16 @@ namespace GoodByeIO.Service
                     {
                         if (restricted.Contains(sid))
                         {
-                            int mask = 0;
-                            foreach (var d in _profiles.Get(sid).Drives) { int bit = char.ToUpperInvariant(d[0]) - 'A'; if (bit >= 0 && bit < 26 && bit != 2) mask |= 1 << bit; }
-                            k.SetValue("NoDrives", mask, RegistryValueKind.DWord);
+                            int hide, noView;
+                            FolderPlan.DriveMasks(_profiles.Get(sid), _env.WindowsDir[0], out hide, out noView);
+                            k.SetValue("NoDrives", hide, RegistryValueKind.DWord);
+                            k.SetValue("NoViewOnDrive", noView, RegistryValueKind.DWord);
                             k.SetValue("NoSecurityTab", 1, RegistryValueKind.DWord);
                             k.SetValue("GoodByeIO", 1, RegistryValueKind.DWord);
                         }
                         else if (k.GetValue("GoodByeIO") != null)
                         {
-                            k.DeleteValue("NoDrives", false); k.DeleteValue("NoSecurityTab", false); k.DeleteValue("GoodByeIO", false);
+                            k.DeleteValue("NoDrives", false); k.DeleteValue("NoViewOnDrive", false); k.DeleteValue("NoSecurityTab", false); k.DeleteValue("GoodByeIO", false);
                         }
                     }
                 }

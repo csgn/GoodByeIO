@@ -20,6 +20,12 @@ namespace GoodByeIO.Core
             "explorer.exe", "rundll32.exe", "dllhost.exe", "conhost.exe", "msiexec.exe", "control.exe", "ctfmon.exe", "sihost.exe", "taskhostw.exe"
         };
 
+        // Ekran goruntusu engelliyken kapatilanlar (Windows 11'de Store uygulamasi; ilke ile kapatilamiyor).
+        static readonly HashSet<string> CaptureTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "SnippingTool.exe", "ScreenSketch.exe", "ScreenClippingHost.exe", "GameBar.exe", "psr.exe"
+        };
+
         public class Env
         {
             public string WindowsDir;
@@ -43,6 +49,7 @@ namespace GoodByeIO.Core
             if (p.Apps.Contains(exe)) return false;
             var name = NameOf(exe);
             if (!p.AllowShell && ShellTools.Contains(name)) return true;
+            if (p.Categories.Contains(Category.Screenshot) && CaptureTools.Contains(name)) return true;
             if (p.Apps.Count == 0) return false;
 
             bool listed = catalog.Contains(exe);

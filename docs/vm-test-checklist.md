@@ -95,3 +95,10 @@ Sonuçları (özellikle 11, 13–16, 22) Tanılama → Log "Kopyala" ile bana il
 - [ ] Zip olmayan / başka bir programın zip'i reddedilir.
 - [ ] Bozuk exe içeren zip ile eski sürüm geri gelir (log'da "Restoring").
 - [ ] Bilgi ekranı ve giriş ekranı farklı çözünürlüklerde (1366x768, %150 ölçek) düzgün görünür.
+
+## v4.2.1
+
+- [ ] Yalnızca Masaüstü izinli hesapta: Bu Bilgisayar'da C: yok; adres çubuğuna `C:\` ve `C:\Program Files` yazınca açılmaz.
+- [ ] Aynı hesapta Masaüstü açılır, dosya kaydedilir, izinli programlar ve Başlat menüsü çalışır.
+- [ ] PrtSc, Win+Shift+S, Başlat > Ekran Alıntısı Aracı ve Win+G ekran görüntüsü vermez.
+- [ ] Korumayı kapatıp yeniden giriş yapınca C: geri gelir.

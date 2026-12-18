@@ -20,6 +20,19 @@ namespace GoodByeIO.Core
         static bool Same(string a, string b) { return string.Equals(Trim(a), Trim(b), StringComparison.OrdinalIgnoreCase); }
         static bool Under(string path, string dir) { return Trim(path).StartsWith(dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); }
 
+        /// <summary>
+        /// Gezgin ilkesi maskeleri (bit 0 = A:). hide: "Bu bilgisayar"da gizle; noView: surucuye goz atmayi engelle.
+        /// Sistem diskine NTFS izni yazilamaz (programlar calismaz), bu yuzden klasor kisitlamasinda Gezgin'de kapatilir.
+        /// </summary>
+        public static void DriveMasks(Profile p, char systemDrive, out int hide, out int noView)
+        {
+            int mask = 0;
+            Action<char> add = d => { int bit = char.ToUpperInvariant(d) - 'A'; if (bit >= 0 && bit < 26) mask |= 1 << bit; };
+            foreach (var d in p.Drives) add(d[0]);
+            if (p.Folders.Count > 0) add(systemDrive);
+            hide = noView = mask;
+        }
+
         public static List<string> Denied(Profile p, Input i)
         {
             var res = new List<string>();

@@ -89,10 +89,10 @@ namespace GoodByeIO.Service
                     var cfg = _store.Current;
                     ServiceSecurity.Apply(cfg.Tamper, _log);
                     ApplyHardening();
+                    _enforcer.Start(); // program engeli, uzun surebilen klasor izinlerini beklemeden baslar
                     if (cfg.Active) { _log.Info("Protection is active; enforcing profile."); _syncActive(); }
                     _sessions.OnServiceStart();
                     _watcher.Start();
-                    _enforcer.Start();
                 }
                 catch (Exception ex) { _log.Error("Startup failed: " + ex.Message); }
             }) { IsBackground = true }.Start();

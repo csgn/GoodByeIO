@@ -1,5 +1,12 @@
-GoodByeIO 4.2.0
+GoodByeIO 4.2.1
 ===============
+
+v4.2.1
+  - Klasör kısıtlaması olan hesapta Windows diski (C:) Gezgin'de gizlenir ve gezinmeye kapanır.
+    C: diski "Gizlenen diskler"den de seçilebilir. Değişiklik o hesabın sonraki oturumunda görünür.
+  - Ekran görüntüsü engeli artık Ekran Alıntısı Aracı'nı, Oyun Çubuğu'nu ve Adım Kaydedici'yi de kapatır.
+    Üçüncü taraf araçlar için "İzinli programlar" listesini kullanın; sanal makinede ana makinenin
+    ekran görüntüsü engellenemez.
 
 v4.2
   - Yenilenen program / klasör / disk seçimi (arama, simgeler, sürükle-bırak) ve açılır listeler.

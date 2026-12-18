@@ -300,7 +300,7 @@ namespace GoodByeIO.UI
             if (IsDisposed) return;
             if (r.Error == Err.Auth) { Shell.Overlay.Finish(false, Strings.T("err.auth"), () => Shell.Reset(new UnlockPage())); return; }
             _loaded = !r.Ok && r.Error != Err.Partial;
-            Shell.Overlay.Finish(r.Ok, r.Ok ? Strings.T("overlay.success.apply") : PartialText(r), Reload);
+            Shell.Overlay.Finish(r.Ok, r.Ok ? Strings.T(_status.Active ? "overlay.success.apply" : "overlay.saved.off") : PartialText(r), Reload);
         }
 
         static string PartialText(Response r)

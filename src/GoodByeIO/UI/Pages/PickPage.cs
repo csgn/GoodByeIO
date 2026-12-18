@@ -149,9 +149,10 @@ namespace GoodByeIO.UI
             else
             {
                 var sys = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-                foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && !d.Name.Equals(sys, StringComparison.OrdinalIgnoreCase)))
+                foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed))
                     items.Add(Entry(d.Name.Substring(0, 1), d.Name + "  " + (d.IsReady ? d.VolumeLabel : ""),
-                        d.IsReady ? Strings.T("pick.free", d.TotalFreeSpace >> 30, d.TotalSize >> 30) : null));
+                        d.Name.Equals(sys, StringComparison.OrdinalIgnoreCase) ? Strings.T("pick.system")
+                        : d.IsReady ? Strings.T("pick.free", d.TotalFreeSpace >> 30, d.TotalSize >> 30) : null));
             }
             // Secili olup listede olmayanlar (elle eklenenler) da gorunsun.
             foreach (var v in _set.Where(v => !items.Any(x => Same(x, v))).ToList()) items.Add(Entry(v));
