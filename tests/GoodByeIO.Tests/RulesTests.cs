@@ -101,4 +101,12 @@ public class RulesTests
         foreach (Category c in System.Enum.GetValues(typeof(Category)))
             Assert.True(Rules.For(c).Any() || Rules.ClassBlock(c), c.ToString());
     }
+
+    [Fact]
+    public void Screenshot_DisablesSnippingTool()
+    {
+        var r = Rules.For(Category.Screenshot).Single(x => x.Path == @"SOFTWARE\Policies\Microsoft\TabletPC");
+        Assert.Equal("DisableSnippingTool", r.Name); Assert.Equal(1, r.BlockedValue); Assert.Null(r.DefaultValue);
+        Assert.False(Rules.ClassBlock(Category.Screenshot));
+    }
 }

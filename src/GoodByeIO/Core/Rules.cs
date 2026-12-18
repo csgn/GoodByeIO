@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace GoodByeIO.Core
 {
-    public enum Category { UsbStorage, CdDvd, Phones, Printers, Network, Bluetooth, Camera, Audio }
+    public enum Category { UsbStorage, CdDvd, Phones, Printers, Network, Bluetooth, Camera, Audio, Screenshot }
 
     public class RegistryRule
     {
@@ -52,7 +52,8 @@ namespace GoodByeIO.Core
                 Start(Category.Bluetooth, "bthserv", 3),
                 Start(Category.Audio, "Audiosrv", 2),
                 Start(Category.Audio, "AudioEndpointBuilder", 2),
-                Dword(Category.Camera, @"SOFTWARE\Policies\Microsoft\Camera", "AllowCamera", 0, null)
+                Dword(Category.Camera, @"SOFTWARE\Policies\Microsoft\Camera", "AllowCamera", 0, null),
+                Dword(Category.Screenshot, @"SOFTWARE\Policies\Microsoft\TabletPC", "DisableSnippingTool", 1, null)
             }
             .Concat(Deny(Category.UsbStorage, "{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}"))
             .Concat(Deny(Category.CdDvd, "{53f56308-b6bf-11d0-94f2-00a0c91efb8b}"))
