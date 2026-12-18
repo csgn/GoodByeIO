@@ -116,6 +116,9 @@ namespace GoodByeIO.UI
             Row(new SettingRow(Glyph.Refresh, Strings.T("settings.regen"), null, null, RowW, RegenRecovery));
             Row(new SettingRow(Glyph.Usb, Strings.T("settings.usbkey"), Strings.T(_st.UsbKeyConfigured ? "settings.usbkey.on" : "settings.usbkey.off"), null, RowW, () => Shell.Navigate(new UsbKeyPage())));
 
+            Section("settings.update");
+            Row(new SettingRow(Glyph.Refresh, Strings.T("settings.update"), Strings.T("settings.update.sub"), null, RowW, DoUpdate));
+
             Section("settings.diag");
             Row(new SettingRow(Glyph.Document, Strings.T("settings.diag"), Strings.T("settings.diag.sub"), null, RowW, () => Shell.Navigate(new DiagnosticsPage())));
 
@@ -125,6 +128,20 @@ namespace GoodByeIO.UI
 
             _list.ResumeLayout();
             _binding = false;
+        }
+
+        void DoUpdate()
+        {
+            string zip;
+            using (var d = new OpenFileDialog { Filter = "GoodByeIO update (*.zip)|*.zip", Title = Strings.T("settings.update") })
+            {
+                if (d.ShowDialog(Shell) != DialogResult.OK) return;
+                zip = d.FileName;
+            }
+            var r = PasswordPrompt.Ask(Shell, "update.confirm", p => Svc.Call(new Request { Cmd = Cmd.Update, Password = p, Name = zip }, 30000));
+            if (r == null) return;
+            MessageBox.Show(Shell, Strings.T("update.started"), "GoodByeIO", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Shell.App.ExitNow();
         }
 
         void RegenRecovery()

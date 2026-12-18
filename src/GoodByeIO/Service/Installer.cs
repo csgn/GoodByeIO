@@ -54,6 +54,18 @@ namespace GoodByeIO.Service
             return IsRunning() ? 0 : 2;
         }
 
+        public static void StopAndWait()
+        {
+            Sc("stop " + ServiceSecurity.ServiceName);
+            for (int i = 0; i < 40 && IsRunning(); i++) Thread.Sleep(500);
+        }
+
+        public static void StartService()
+        {
+            Sc("start " + ServiceSecurity.ServiceName);
+            for (int i = 0; i < 20 && !IsRunning(); i++) Thread.Sleep(500);
+        }
+
         public static int Uninstall()
         {
             Sc("stop " + ServiceSecurity.ServiceName);

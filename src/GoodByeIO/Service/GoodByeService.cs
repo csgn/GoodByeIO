@@ -42,6 +42,12 @@ namespace GoodByeIO.Service
             usb.Verified = handler.OnUsbKeyVerified;
             handler.UninstallApproved += () => { _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); };
             handler.UsbUnlocked += () => { _relaxed = true; ServiceSecurity.Apply(false, _log); };
+            handler.UpdateRequested += tempExe =>
+            {
+                _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); _hardening.Release();
+                try { System.Diagnostics.Process.Start(tempExe, "--apply-update \"" + Installer.InstallDir + "\""); }
+                catch (Exception ex) { _log.Error("Update launch failed: " + ex.Message); }
+            };
             handler.StopRequested += () =>
             {
                 _uninstalling = true; ServiceSecurity.Apply(false, _log); _policy.Release(); _hardening.Release();

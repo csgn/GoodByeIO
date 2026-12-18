@@ -13,7 +13,7 @@ namespace GoodByeIO.Service
         static readonly TimeSpan TokenLife = TimeSpan.FromMinutes(15);
         static readonly HashSet<string> TokenCommands = new HashSet<string> { Cmd.Devices, Cmd.Checks, Cmd.Log, Cmd.ClearLog,
             Cmd.Activate, Cmd.Apply, Cmd.Settings, Cmd.Drives, Cmd.PrepareKey, Cmd.RemoveKey,
-            Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole };
+            Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole, Cmd.Update };
 
         readonly ShieldEngine _e; readonly PasswordGate _g; readonly ConfigStore _store; readonly IDeviceControl _dev;
         readonly Logger _log; readonly SessionLocks _locks; readonly IUsbKeyService _usb; readonly Func<DateTime> _clock;
@@ -24,6 +24,7 @@ namespace GoodByeIO.Service
         public event Action UninstallApproved;
         public event Action UsbUnlocked;
         public event Action StopRequested;
+        public event Action<string> UpdateRequested;
         public string Version = "2.2.0";
 
         public CommandHandler(ShieldEngine e, PasswordGate g, ConfigStore store, IDeviceControl dev, Logger log,
@@ -36,7 +37,7 @@ namespace GoodByeIO.Service
         static readonly HashSet<string> AdminCommands = new HashSet<string> {
             Cmd.Activate, Cmd.Deactivate, Cmd.Apply, Cmd.Settings, Cmd.ClearLog, Cmd.PrepareKey, Cmd.RemoveKey,
             Cmd.Uninstall, Cmd.ChangePassword, Cmd.RegenRecovery, Cmd.Recover,
-            Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole };
+            Cmd.Users, Cmd.CreateUser, Cmd.DeleteUser, Cmd.SetRole, Cmd.Update };
 
         Role RoleOf(int session) { return _roles.GetRole(_sid(session)); }
 
@@ -225,6 +226,17 @@ namespace GoodByeIO.Service
                     if (!_users.IsManaged(r.Sid)) return Response.Fail(Err.Forbidden);
                     if (!_users.Delete(r.Sid)) return Response.Fail(Err.Internal);
                     _roles.Remove(r.Sid);
+                    return Response.Success();
+                }
+                case Cmd.Update:
+                {
+                    var err = CheckPassword(r.Password); if (err != null) return Response.Fail(err);
+                    string ver;
+                    if (!Updater.ValidateZip(r.Name, out ver)) return Response.Fail(Err.Usb);
+                    var tempExe = Updater.Extract(r.Name);
+                    if (tempExe == null) return Response.Fail(Err.Usb);
+                    _log.Warn("Update requested from " + r.Name);
+                    var hu = UpdateRequested; if (hu != null) hu(tempExe);
                     return Response.Success();
                 }
             }

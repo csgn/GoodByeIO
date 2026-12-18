@@ -25,6 +25,8 @@ namespace GoodByeIO
                     try { return Installer.Install(); } catch { return 1; }
                 case "--uninstall":
                     try { return Installer.Uninstall(); } catch { return 1; }
+                case "--apply-update":
+                    try { return Updater.ApplyUpdate(args.Length > 1 ? args[1] : Installer.InstallDir); } catch { return 1; }
             }
 
             Strings.Init();
